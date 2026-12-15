@@ -1,0 +1,3573 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Olah Nilai & Analisis Rapor Guru v3</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (Baca Import Excel/CSV) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- ExcelJS (Ekspor Excel dengan Warna, Border, Ukuran Sel & Rumus Presisi) -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <!-- JSZip (Unduh Semua Siswa Sekaligus dalam 1 ZIP) -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel untuk menjalankan JSX langsung di Chrome -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    const INITIAL_PERIOD = {
+      academicYear: '2026/2027',
+      semester: '1 (Satu)',
+      className: '6 Parigel',
+      homeroomTeacher: 'Farhan Nugraha Fachrudin, S.Si.',
+      homeroomNuptk: '2857764665137362',
+      principal: 'Iyus Nurbaeti, M.Pd.',
+      principalNuptk: '4257760661300063',
+      reportDate: 'Bandung, 23 Desember 2026'
+    };
+
+    const INITIAL_STUDENTS = [
+      { id: 's1', nisn: '0134567891', name: 'Ahmad Fauzan Al-Ghifari', gender: 'L' },
+      { id: 's2', nisn: '0134567892', name: 'Aisyah Putri Ramadhani', gender: 'P' },
+      { id: 's3', nisn: '0134567893', name: 'Muhammad Rizky Pratama', gender: 'L' }
+    ];
+
+    const INITIAL_SUBJECTS = [
+      {
+        id: 'pai',
+        sheet: 1,
+        name: 'Pendidikan Agama Islam dan Budi Pekerti',
+        teacher: 'Teguh Saputra',
+        kkm: 75,
+        hasAsas: true,
+        indicators: [
+          { id: 'pai_1', domain: "Al-Qur'an dan Hadis", text: 'Memahami surah At-Tin' },
+          { id: 'pai_2', domain: 'Akidah', text: 'Memahami asmaulhusna Al-Khabir' },
+          { id: 'pai_3', domain: 'Akidah', text: 'Memahami asmaulhusna Al-Muqtadir' },
+          { id: 'pai_4', domain: 'Akidah', text: 'Memahami iman kepada qada dan qadar' },
+          { id: 'pai_5', domain: 'Akhlak', text: 'Memahami akhlak terhadap hewan dan tumbuhan' },
+          { id: 'pai_6', domain: 'Akhlak', text: 'Memahami akhlak terhadap tetangga' },
+          { id: 'pai_7', domain: 'Tarikh', text: 'Memahami kisah khulafaurasyidin' }
+        ]
+      },
+      {
+        id: 'bindo',
+        sheet: 1,
+        name: 'Bahasa Indonesia',
+        teacher: 'Farhan Nugraha Fachrudin',
+        kkm: 75,
+        hasAsas: true,
+        indicators: [
+          { id: 'bi_1', domain: 'Menyimak', text: 'Menganalisis informasi dengan mengidentifikasikan urutan proses kejadian. dan nilai-nilai dari berbagai tipe teks fiksi yang disajikan dalam bentuk lisan, teks aural, dan audio' },
+          { id: 'bi_2', domain: 'Membaca dan Memirsa', text: 'Memahami informasi dan kosakata baru yang memiliki makna denotatif, konotatif, dan kiasan untuk mengidentifikasi objek, fenomena, dan karakter' },
+          { id: 'bi_3', domain: 'Berbicara dan Mempresentasikan', text: 'Menggunakan kosakata baru yang memiliki makna denotatif, konotatif, dan kiasan' },
+          { id: 'bi_4', domain: 'Berbicara dan Mempresentasikan', text: 'Memilih kata yang tepat sesuai dengan norma sosial budaya' },
+          { id: 'bi_5', domain: 'Menulis', text: 'Menggunakan kaidah kebahasaan dan kesastraan untuk menulis teks sesuai dengan konteks dan norma sosial budaya' },
+          { id: 'bi_6', domain: 'Menulis', text: 'Menggunakan kosakata baru yang memiliki makna denotatif, konotatif, dan kiasan' },
+          { id: 'bi_7', domain: 'Menulis', text: 'Menulis teks dalam tulisan Latin' },
+          { id: 'bi_8', domain: 'Kebahasaan', text: 'Menggunakan kata berakhiran akhir -an, -kan, dan -i secara tepat untuk membentuk kata baru' }
+        ]
+      },
+      {
+        id: 'ipas',
+        sheet: 2,
+        name: 'Ilmu Pengetahuan Alam Sosial',
+        teacher: 'Farhan Nugraha Fachrudin',
+        kkm: 75,
+        hasAsas: true,
+        indicators: [
+          { id: 'ipas_1', domain: 'Pemahaman Konsep', text: 'Memahami hubungan antar komponen biotik dan abiotik serta pengaruhnya terhadap ekosistem' },
+          { id: 'ipas_2', domain: 'Pemahaman Konsep', text: 'Memahami sistem tata surya dan kaitannya dengan rotasi dan revolusi bumi' },
+          { id: 'ipas_3', domain: 'Pemahaman Konsep', text: 'Memahami keragaman budaya nasional yang dikaitkan dengan konteks kebinekaan berdasarkan pemahamannya terhadap nilai-nilai kearifan lokal yang berlaku di wilayahnya' }
+        ]
+      },
+      {
+        id: 'ppkn',
+        sheet: 2,
+        name: 'Pendidikan Pancasila dan Kewarganegaraan',
+        teacher: 'Farhan Nugraha Fachrudin',
+        kkm: 75,
+        hasAsas: true,
+        indicators: [
+          { id: 'ppkn_1', domain: 'Pancasila', text: 'Menguraikan makna nilai-nilai Pancasila sebagai dasar negara, pandangan hidup, dan ideologi bangsa dan negara' },
+          { id: 'ppkn_2', domain: 'Undang-Undang Dasar 1945', text: 'Menyajikan dan mempraktikan hasil identifikasi bentuk-bentuk norma, hak, dan kewajiban dalam kedudukannya sebagai warga negara' }
+        ]
+      },
+      {
+        id: 'mtk',
+        sheet: 2,
+        name: 'Matematika',
+        teacher: 'Farhan Nugraha Fachrudin',
+        kkm: 75,
+        hasAsas: true,
+        indicators: [
+          { id: 'mtk_1', domain: 'Bilangan', text: 'Menunjukkan pemahaman dan intuisi bilangan pada bilangan cacah sampai 1.000.000' },
+          { id: 'mtk_2', domain: 'Bilangan', text: 'Menyelesaikan masalah yang berkaitan dengan uang' },
+          { id: 'mtk_3', domain: 'Bilangan', text: 'Melakukan operasi penjumlahan bilangan cacah sampai 100.000' },
+          { id: 'mtk_4', domain: 'Aljabar', text: 'Mengidentifikasi, meniru, dan mengembangkan pola bilangan membesar dan mengecil yang melibatkan perkalian' },
+          { id: 'mtk_5', domain: 'Aljabar', text: 'Mengidentifikasi, meniru, dan mengembangkan pola bilangan membesar dan mengecil yang melibatkan pembagian' },
+          { id: 'mtk_6', domain: 'Aljabar', text: 'Bernalar secara proporsional untuk menyelesaikan masalah sehari-hari dengan rasio satuan' },
+          { id: 'mtk_7', domain: 'Aljabar', text: 'Menggunakan operasi perkalian dan pembagian dalam menyelesaikan masalah sehari-hari yang terkait dengan proporsi' },
+          { id: 'mtk_8', domain: 'Pengukuran', text: 'Menghitung durasi waktu' },
+          { id: 'mtk_9', domain: 'Pengukuran', text: 'Mengukur besar sudut' }
+        ]
+      },
+      {
+        id: 'pjok',
+        sheet: 3,
+        name: 'Pendidikan Jasmani dan Kesehatan',
+        teacher: 'Agam Geofani Akbar',
+        kkm: 81,
+        hasAsas: false,
+        indicators: [
+          { id: 'pjok_1', domain: 'Terampil Bergerak', text: 'Mempraktikkan pola gerak dasar untuk meningkatkan kelincahan, kecepatan, daya tahan, dan memperkuat otot pada latihan circuit training' },
+          { id: 'pjok_2', domain: 'Belajar Melalui Gerak', text: 'Mempraktikkan pola gerak dasar passing bawah, passing atas, servis bawah, dan servis atas dalam permainan bola voli' },
+          { id: 'pjok_3', domain: 'Hidup Aktif', text: 'Mempraktikkan pola gerak dasar handstand dengan koordinasi yang baik' },
+          { id: 'pjok_4', domain: 'Aktivitas Berenang', text: 'Mempraktikkan gaya dada, gaya bebas, gaya punggung, dan gaya kupu-kupu dengan teknik yang benar, efisien, serta koordinasi gerakan dan pernapasan yang baik untuk menempuh jarak menengah dalam kondisi aman dan percaya diri' }
+        ]
+      },
+      {
+        id: 'english',
+        sheet: 3,
+        name: 'English',
+        teacher: 'Indah Kania Permatahati',
+        kkm: 75,
+        hasAsas: true,
+        isEnglish: true,
+        indicators: [
+          { id: 'eng_1', domain: 'Vocabulary', text: 'Performances and show-related expressions' },
+          { id: 'eng_2', domain: 'Vocabulary', text: 'Materials and objects around us' },
+          { id: 'eng_3', domain: 'Vocabulary', text: 'Five senses and descriptive words' },
+          { id: 'eng_4', domain: 'Vocabulary', text: 'Food, drinks, and picnic activities' },
+          { id: 'eng_5', domain: 'Vocabulary', text: 'Shopping, clothes, and accessories' },
+          { id: 'eng_6', domain: 'Vocabulary', text: 'Animals and past experiences' },
+          { id: 'eng_7', domain: 'Vocabulary', text: 'Hobbies, interests, and duration of activities' },
+          { id: 'eng_8', domain: 'Vocabulary', text: 'Natural disasters, safety, and warnings' },
+          { id: 'eng_9', domain: 'Listening Skills', text: 'Demonstrates understanding of key information and main ideas from simple spoken conversations and texts' },
+          { id: 'eng_10', domain: 'Speaking Skills', text: 'Expresses ideas and responds to questions using appropriate vocabulary and complete sentences' },
+          { id: 'eng_11', domain: 'Reading Skills', text: 'Reads simple texts to identify key information and understand the main idea' },
+          { id: 'eng_12', domain: 'Writing Skills', text: 'Writes simple texts using appropriate vocabulary and grammatical structures' }
+        ]
+      },
+      {
+        id: 'musik',
+        sheet: 4,
+        name: 'Musik',
+        teacher: 'Aldy Rizky Prayoga',
+        kkm: 75,
+        hasAsas: false,
+        indicators: [
+          { id: 'mus_1', domain: 'Mengalami', text: 'Menunjukkan tingkat kepekaan akan unsur-unsur bunyi musik intrinsik dengan memadukan alat musik ritmis dan melodis' },
+          { id: 'mus_2', domain: 'Merefleksikan', text: 'Memberikan umpan balik mengenai karya dan kemampuan bermusik dirinya dengan menggunakan istilah musik yang tepat' },
+          { id: 'mus_3', domain: 'Berpikir dan Bekerja secara Artistik', text: 'Menemukan alternatif untuk menghasilkan bunyi musik sederhana melalui berbagai anggota tubuh dan eksplorasi material yang tersedia di lingkungan sekitar' },
+          { id: 'mus_4', domain: 'Menciptakan', text: 'Memproduksi bunyi, mengembangkan, atau menggubah pola irama berdasarkan nilai kearifan lokal daerahnya' },
+          { id: 'mus_5', domain: 'Berdampak', text: 'Menjalankan praktik bermusik yang memberikan dampak positif bagi lingkungan terkecilnya' }
+        ]
+      },
+      {
+        id: 'budaya',
+        sheet: 4,
+        name: 'Budaya Jawa Barat',
+        teacher: 'Yana Triyana',
+        kkm: 81,
+        hasAsas: false,
+        indicators: [
+          { id: 'bd_1', domain: 'Kosakata', text: 'Mengidentifikasi jenis-jenis imbuhan dalam bahasa Sunda, memahami fungsinya, dan menggunakannya untuk membentuk kata baru' },
+          { id: 'bd_2', domain: 'Sosiologi', text: 'Membuat dan memainkan mainan tradisional "Momobilan Telektek"' },
+          { id: 'bd_3', domain: 'Kesenian', text: 'Memahami isi pesan pupuh Mijil serta menyanyikannya dengan pengucapan yang jelas dan ekspresi yang tepat' }
+        ]
+      },
+      {
+        id: 'lifeskills',
+        sheet: 4,
+        name: 'Life Skills',
+        teacher: 'Farhan Nugraha Fachrudin',
+        kkm: 75,
+        hasAsas: false,
+        indicators: [
+          { id: 'ls_1', domain: 'Bertahan Hidup', text: 'Menyusun daftar kegiatan harian atau mingguan berdasarkan tingkat urgensi dan kepentingan secara mandiri dan bertanggung jawab' },
+          { id: 'ls_2', domain: 'Keterampilan', text: 'Membuat atau memperbaiki benda sederhana menggunakan alat pertukangan manual ringan secara mandiri dan aman' },
+          { id: 'ls_3', domain: 'Keterampilan', text: 'Membuat karya kreatif sederhana dari kain dengan menggabungkan berbagai jenis tusuk jahit' }
+        ]
+      }
+    ];
+
+    const INITIAL_BEHAVIOR_INDICATORS = [
+      { id: 'b5_1', sheet: 5, category: 'Positive Attitude', text: 'Senyum kepada semua orang yang ditemui' },
+      { id: 'b5_2', sheet: 5, category: 'Positive Attitude', text: 'Memberi dan menjawab salam sambil membungkuk pada semua orang yang ditemui' },
+      { id: 'b5_3', sheet: 5, category: 'Positive Attitude', text: 'Mencium tangan orang tua/guru sesuai dengan gender' },
+      { id: 'b5_4', sheet: 5, category: 'Positive Attitude', text: 'Istikamah berkata baik (maaf, tolong, permisi, terima kasih, dan silakan)' },
+      { id: 'b5_5', sheet: 5, category: 'Positive Attitude', text: 'Mengangkat tangan sebelum bicara' },
+      { id: 'b5_6', sheet: 5, category: 'Positive Attitude', text: 'Meminta izin' },
+      { id: 'b5_7', sheet: 5, category: 'Positive Attitude', text: 'Bersabar saat menunggu giliran' },
+      { id: 'b5_8', sheet: 5, category: 'Positive Attitude', text: 'Meregulasi emosi secara mandiri' },
+      { id: 'b5_9', sheet: 5, category: 'Positive Attitude', text: 'Mengoptimalkan penggunaan barang sesuai kebutuhan' },
+      { id: 'b5_10', sheet: 5, category: 'Positive Attitude', text: 'Bertanggung jawab atas barang pribadi dan menjaga fasilitas umum yang ia gunakan' },
+      { id: 'b5_11', sheet: 5, category: 'Positive Attitude', text: 'Terbiasa dan dapat mengajak orang di lingkungannya untuk menjaga kebersihan diri dan area tempat ia berada' },
+      { id: 'b5_12', sheet: 5, category: 'Positive Attitude', text: 'Memahami cara mengolah sampah' },
+      { id: 'b5_13', sheet: 5, category: 'Positive Attitude', text: 'Istikamah dalam melafalkan kalimat tayibah sesuai dengan keadaan dan dapat mengingatkan temannya' },
+      { id: 'b5_14', sheet: 5, category: 'Positive Attitude', text: 'Istikamah mengimplementasikan pembacaan doa sebelum dan sesudah kegiatan secara mandiri pada setiap aktivitas' },
+      { id: 'b5_15', sheet: 5, category: 'Positive Attitude', text: 'Istikamah makan dan minum sambil duduk di mana pun ia berada' },
+      { id: 'b5_16', sheet: 5, category: 'Positive Attitude', text: 'Istikamah berbicara jujur dalam setiap keadaan' },
+      { id: 'b5_17', sheet: 5, category: 'Grateful', text: 'Istikamah melakukan gerakan wudu dengan tepat' },
+      { id: 'b5_18', sheet: 5, category: 'Grateful', text: 'Istikamah melakukan gerakan salat dengan tepat' },
+      { id: 'b5_19', sheet: 5, category: 'Grateful', text: 'Istikamah melafalkan bacaan salat dengan tepat' },
+      { id: 'b5_20', sheet: 5, category: 'Grateful', text: 'Istikamah melakukan salat di awal waktu' },
+      { id: 'b5_21', sheet: 5, category: 'Grateful', text: 'Istikamah melaksanakan salat berjamaah' },
+      { id: 'b5_22', sheet: 5, category: 'Grateful', text: 'Istikamah melaksanakan salat 5 waktu' },
+      { id: 'b5_23', sheet: 5, category: 'Grateful', text: "Membaca Al-Qur'an dengan benar" },
+      { id: 'b5_24', sheet: 5, category: 'Grateful', text: 'Mengenali dan memahami diri sendiri' },
+      { id: 'b5_25', sheet: 5, category: 'Grateful', text: 'Merawat diri' },
+      { id: 'b5_26', sheet: 5, category: 'Grateful', text: 'Menjaga diri istikamah menggunakan pakaian yang menutup aurat sesuai kaidah)' },
+      { id: 'b5_27', sheet: 5, category: 'Grateful', text: 'Menyelamatkan diri (menghindarkan diri dari hal-hal yang membahayakan diri)' },
+      { id: 'b5_28', sheet: 5, category: 'Emphaty', text: 'Bekerja sama dengan semua teman mengingatkan dalam kebaikan' },
+      { id: 'b5_29', sheet: 5, category: 'Emphaty', text: 'Menghargai perbedaan dan dapat mengambil pelajaran dari perbedaan tersebut' },
+      { id: 'b5_30', sheet: 5, category: 'Emphaty', text: 'Menyimak dan memberikan respon ketika orang lain sedang berbicara sesuai dengan konteksnya' },
+      { id: 'b5_31', sheet: 5, category: 'Emphaty', text: 'Tidak memotong perkataan orang lain' },
+      { id: 'b5_32', sheet: 5, category: 'Giving', text: 'Memiliki kepekaan dan berinisiatif untuk berbagi dan menolong sesama' },
+      { id: 'b5_33', sheet: 5, category: 'Inovatif', text: 'Menuangkan dan mengembangkan pengetahuan yang sudah dimiliki dan menjadi hal yang bermanfaat' },
+
+      { id: 'b6_1', sheet: 6, category: 'Exploratory', text: 'Memahami konsep materi' },
+      { id: 'b6_2', sheet: 6, category: 'Exploratory', text: 'Menciptakan hal baru' },
+      { id: 'b6_3', sheet: 6, category: 'Exploratory', text: 'Minat terhadap tugas' },
+      { id: 'b6_4', sheet: 6, category: 'Exploratory', text: 'Kecepatan dan ketepatan menyelesaikan tugas' },
+      { id: 'b6_5', sheet: 6, category: 'Exploratory', text: 'Berefleksi dan membuat perencanaan dalam upaya memperbaiki diri dan meningkatkan potensinya' },
+      { id: 'b6_6', sheet: 6, category: 'Brave', text: 'Menyampaikan dan menanggapi pendapat dengan efektif' },
+      { id: 'b6_7', sheet: 6, category: 'Brave', text: 'Mempunyai alternatif solusi dan berani menguji coba solusi' },
+      { id: 'b6_8', sheet: 6, category: 'Brave', text: 'Berani membuat keputusan dan bertanggung jawab atas keputusannya' },
+      { id: 'b6_9', sheet: 6, category: 'Brave', text: 'Mengekspresikan emosi' },
+      { id: 'b6_10', sheet: 6, category: 'Brave', text: 'Berinteraksi dengan teman secara santun' },
+      { id: 'b6_11', sheet: 6, category: 'Brave', text: 'Berinteraksi dengan guru secara santun' },
+      { id: 'b6_12', sheet: 6, category: 'Resilient', text: 'Memusatkan perhatian saat belajar' },
+      { id: 'b6_13', sheet: 6, category: 'Resilient', text: 'Mengingat hasil belajar' },
+      { id: 'b6_14', sheet: 6, category: 'Resilient', text: 'Daya tahan dalam belajar' },
+      { id: 'b6_15', sheet: 6, category: 'Resilient', text: 'Menerima kegagalan dan menyambut tantangan baru dengan nyali, berani, dan tangguh' },
+      { id: 'b6_16', sheet: 6, category: 'Resilient', text: 'Beradaptasi dan memberikan respon yang tepat terhadap lingkungan sekitarnya' },
+      { id: 'b6_17', sheet: 6, category: 'Discipline', text: 'Datang ke sekolah tepat waktu' },
+      { id: 'b6_18', sheet: 6, category: 'Discipline', text: 'Menyelesaikan tugas dengan mandiri dan tepat waktu' },
+      { id: 'b6_19', sheet: 6, category: 'Discipline', text: 'Menyiapkan dan membereskan peralatan yang akan digunakan' },
+      { id: 'b6_20', sheet: 6, category: 'Discipline', text: 'Menghabiskan makanan dan minuman yang sudah diambilnya' },
+      { id: 'b6_21', sheet: 6, category: 'Discipline', text: 'Memahami cara mengolah sampah' },
+      { id: 'b6_22', sheet: 6, category: 'Discipline', text: 'Lapang menerima konsekuensi' },
+      { id: 'b6_23', sheet: 6, category: 'Collaborative', text: 'Mengembangkan kemampuan berkolaborasi dan bertukar potensi' },
+      { id: 'b6_24', sheet: 6, category: 'Collaborative', text: 'Bersepakat' },
+      { id: 'b6_25', sheet: 6, category: 'Collaborative', text: 'Bernegosiasi' },
+      { id: 'b6_26', sheet: 6, category: 'Collaborative', text: 'Memperbaiki kesalahan' },
+      { id: 'b6_27', sheet: 6, category: 'Collaborative', text: 'Memaafkan dan mengikhlaskan kesalahan orang lain' }
+    ];
+
+    const DIMENSION_LABELS_ID = {
+      'Positive Attitude': 'sikap positif, adab, serta kepedulian terhadap kebersihan dan lingkungan (Positive Attitude)',
+      'Grateful': 'kedisiplinan ibadah, pembiasaan berdoa, dan rasa syukur dalam merawat diri (Grateful)',
+      'Emphaty': 'sikap empati, saling menghargai perbedaan, serta etika menyimak dan berkomunikasi (Emphaty)',
+      'Giving': 'kepekaan sosial dan inisiatif berbagi serta menolong sesama (Giving)',
+      'Inovatif': 'kemampuan menuangkan ide dan mengembangkan pengetahuan yang bermanfaat (Inovatif)',
+      'Exploratory': 'rasa ingin tahu, pemahaman konsep, serta ketuntasan dalam menyelesaikan tugas (Exploratory)',
+      'Brave': 'keberanian berpendapat, mengambil keputusan secara bertanggung jawab, dan berinteraksi santun (Brave)',
+      'Resilient': 'daya juang, konsentrasi belajar, dan ketangguhan dalam menghadapi tantangan (Resilient)',
+      'Discipline': 'kedisiplinan waktu, kemandirian tugas, dan tanggung jawab terhadap barang maupun lingkungan (Discipline)',
+      'Collaborative': 'kemampuan berkolaborasi, bernegosiasi, memperbaiki kesalahan, dan bekerja sama dalam tim (Collaborative)'
+    };
+
+    const INITIAL_NARRATIVE_TEMPLATES = {
+      M3: {
+        label: 'M3 (97–100)',
+        capaianId: 'menunjukkan penguasaan yang sangat optimal dan melampaui ekspektasi dalam {materi}',
+        rekomendasiId: 'Pertahankan prestasi luar biasa ini dengan terus mengeksplorasi tantangan maupun proyek pengayaan yang lebih kompleks sesuai minat dan potensi Ananda.',
+        capaianEn: 'has demonstrated exceptional mastery and exceeded expectations in {materi}',
+        rekomendasiEn: 'Keep up this outstanding achievement by exploring more complex enrichment challenges and creative projects.'
+      },
+      M2: {
+        label: 'M2 (93–96)',
+        capaianId: 'sangat menguasai kompetensi dalam {materi} secara teliti dan runtut',
+        rekomendasiId: 'Terus kembangkan ketelitian dan rasa ingin tahu dalam belajar, serta aktif berbagi pemahaman dalam diskusi kelas.',
+        capaianEn: 'has strongly mastered the competencies in {materi} with great accuracy',
+        rekomendasiEn: 'Continue nurturing curiosity and precision, and actively share insights during class discussions.'
+      },
+      M1: {
+        label: 'M1 (89–92)',
+        capaianId: 'telah menunjukkan penguasaan yang baik dan mandiri dalam {materi}',
+        rekomendasiId: 'Pertahankan konsistensi belajar yang sudah baik ini dan cobalah variasi latihan yang lebih beragam untuk memperdalam pemahaman.',
+        capaianEn: 'has shown solid and independent mastery in {materi}',
+        rekomendasiEn: 'Maintain this consistent learning habit and practice with more varied exercises to deepen understanding.'
+      },
+      C3: {
+        label: 'C3 (85–88)',
+        capaianId: 'menunjukkan perkembangan yang baik dan hampir mencapai penguasaan penuh dalam {materi}',
+        rekomendasiId: 'Tingkatkan kembali fokus dan ketelitian pada bagian detail materi agar pada evaluasi berikutnya dapat mencapai penguasaan yang optimal.',
+        capaianEn: 'has shown good progress and is close to full mastery in {materi}',
+        rekomendasiEn: 'Sharpen focus on finer details to reach optimal mastery in the next evaluation.'
+      },
+      C2: {
+        label: 'C2 (80–84)',
+        capaianId: 'menunjukkan capaian yang cukup baik dalam memahami konsep inti pada {materi}',
+        rekomendasiId: 'Biasakan untuk memeriksa kembali hasil pekerjaan sebelum dikumpulkan serta terus berlatih pada soal-soal aplikasi.',
+        capaianEn: 'has demonstrated fairly good understanding of core concepts in {materi}',
+        rekomendasiEn: 'Make a habit of double-checking completed work and continue practicing applied exercises.'
+      },
+      C1: {
+        label: 'C1 (76–79)',
+        capaianId: 'sudah mulai memahami konsep dasar pada {materi}, meskipun masih sesekali memerlukan arahan',
+        rekomendasiId: 'Perbanyak latihan mandiri secara bertahap dan jangan ragu bertanya kepada guru apabila menemukan bagian materi yang belum dipahami.',
+        capaianEn: 'has begun to grasp the basic concepts in {materi}, though occasional guidance is still needed',
+        rekomendasiEn: 'Increase gradual independent practice and feel free to ask questions whenever any topic feels unclear.'
+      },
+      D: {
+        label: 'D (0–75)',
+        capaianId: 'masih dalam tahap berkembang dan memerlukan pendampingan lebih lanjut dalam memahami konsep dasar pada {materi}',
+        rekomendasiId: 'Diperlukan pendampingan belajar yang lebih intensif dan terstruktur melalui pengulangan materi dasar secara rutin di sekolah maupun di rumah.',
+        capaianEn: 'is still developing and requires further guided support in understanding basic concepts in {materi}',
+        rekomendasiEn: 'Consistent, structured guidance and regular review of foundational concepts at school and home are recommended.'
+      }
+    };
+
+    function normalizeText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/sendri/g, 'sendiri')
+        .replace(/mencium tangan guru\/orang tua/g, 'mencium tangan orang tua/guru')
+        .replace(/sebelum berbicara/g, 'sebelum bicara')
+        .replace(/dengan mandiri/g, 'secara mandiri')
+        .replace(/[^a-z0-9]/g, '');
+    }
+
+    function getPredicate(score, kkm) {
+      if (score === '' || score === null || score === undefined || isNaN(Number(score))) return '-';
+      const num = Number(score);
+      if (kkm === 81) {
+        if (num >= 92) return 'M';
+        if (num >= 82) return 'C';
+        return 'D';
+      }
+      if (num >= 89) return 'M';
+      if (num >= 76) return 'C';
+      return 'D';
+    }
+
+    function getSubBand(score) {
+      if (score === '' || score === null || score === undefined || isNaN(Number(score))) return null;
+      const num = Number(score);
+      if (num >= 97) return 'M3';
+      if (num >= 93) return 'M2';
+      if (num >= 89) return 'M1';
+      if (num >= 85) return 'C3';
+      if (num >= 80) return 'C2';
+      if (num >= 76) return 'C1';
+      return 'D';
+    }
+
+    function formatIndicatorPhrase(text) {
+      if (!text) return '';
+      const trimmed = text.trim().replace(/\.$/, '');
+      return trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+    }
+
+    function joinListNatural(items, isEnglish = false) {
+      if (items.length === 0) return '';
+      if (items.length === 1) return items[0];
+      if (items.length === 2) return isEnglish ? `${items[0]} and ${items[1]}` : `${items[0]} serta ${items[1]}`;
+      const last = items[items.length - 1];
+      const rest = items.slice(0, -1).join(', ');
+      return isEnglish ? `${rest}, and ${last}` : `${rest}, serta ${last}`;
+    }
+
+    function composeStudentSubjectNarrative(student, subject, studentGradesObj, templates) {
+      const isEn = Boolean(subject.isEnglish);
+      const bandPriority = ['M3', 'M2', 'M1', 'C3', 'C2', 'C1', 'D'];
+      const bandGroups = { M3: [], M2: [], M1: [], C3: [], C2: [], C1: [], D: [] };
+      const dailyNotes = [];
+      let lowestBand = null;
+
+      subject.indicators.forEach((ind) => {
+        const entry = studentGradesObj?.[ind.id];
+        const rawScore = entry?.score;
+        const note = entry?.note ? entry.note.trim() : '';
+
+        if (note) {
+          const cleanNote = note.replace(/\.$/, '');
+          dailyNotes.push(cleanNote.charAt(0).toUpperCase() + cleanNote.slice(1));
+        }
+
+        const band = getSubBand(rawScore);
+        if (band) {
+          bandGroups[band].push(formatIndicatorPhrase(ind.text));
+        }
+      });
+
+      for (let i = bandPriority.length - 1; i >= 0; i--) {
+        if (bandGroups[bandPriority[i]].length > 0) {
+          lowestBand = bandPriority[i];
+          break;
+        }
+      }
+
+      const activeBands = bandPriority.filter((b) => bandGroups[b].length > 0);
+      const clauses = activeBands.map((band) => {
+        const materiStr = joinListNatural(bandGroups[band], isEn);
+        const tpl = isEn ? templates[band].capaianEn : templates[band].capaianId;
+        return tpl.replace('{materi}', materiStr);
+      });
+
+      let capaianParagraph = '';
+      if (clauses.length > 0) {
+        if (clauses.length === 1) {
+          capaianParagraph = `Alhamdulillah, ${student.name} ${clauses[0]}.`;
+        } else {
+          const firstClause = clauses[0];
+          const remainingClauses = clauses
+            .slice(1)
+            .map((c) => (isEn ? `In addition, ${student.name} ${c}.` : `Selain itu, ${student.name} ${c}.`))
+            .join(' ');
+          capaianParagraph = `Alhamdulillah, ${student.name} ${firstClause}. ${remainingClauses}`;
+        }
+      } else {
+        capaianParagraph = `Alhamdulillah, ${student.name} mengikuti pembelajaran ${subject.name} dengan baik.`;
+      }
+
+      if (dailyNotes.length > 0) {
+        const notesMerged = dailyNotes.join('. ') + '.';
+        capaianParagraph = `${capaianParagraph} ${notesMerged}`;
+      }
+
+      const rekomendasiParagraph = lowestBand
+        ? isEn
+          ? templates[lowestBand].rekomendasiEn
+          : templates[lowestBand].rekomendasiId
+        : '';
+
+      return {
+        capaian: capaianParagraph.trim(),
+        rekomendasi: rekomendasiParagraph.trim()
+      };
+    }
+
+    // GENERATOR NARASI EKSPOSISI MENYELURUH RAPOR PERILAKU (TARGET CAPAIAN SEKOLAH)
+    function composeWholeBehaviorExposition(student, analysisData) {
+      const { byCategory, needsAttention, topStrengths, guruAvg, ortuAvg, totalAssessed, totalTargets } = analysisData;
+
+      if (!totalAssessed || totalAssessed === 0) {
+        return `Alhamdulillah, ${student.name} senantiasa mengikuti pembiasaan karakter dan target perilaku sekolah dengan baik. Belum terdapat data observasi perilaku terukur untuk dianalisis lebih rinci.`;
+      }
+
+      const achievedCount = totalTargets - needsAttention.length;
+      const achievementPct = Math.round((achievedCount / totalTargets) * 100);
+
+      // Identifikasi dimensi karakter terkuat (rata-rata >= 3.50) & dimensi berkembang (rata-rata < 3.00)
+      const strongDims = byCategory
+        .filter((c) => c.assessedItems > 0 && Number(c.avgScore) >= 3.5)
+        .sort((a, b) => Number(b.avgScore) - Number(a.avgScore));
+
+      const solidDims = byCategory
+        .filter((c) => c.assessedItems > 0 && Number(c.avgScore) >= 3.0 && Number(c.avgScore) < 3.5);
+
+      const developingDims = byCategory
+        .filter((c) => c.assessedItems > 0 && Number(c.avgScore) < 3.0)
+        .sort((a, b) => Number(a.avgScore) - Number(b.avgScore));
+
+      // Paragraf 1: Gambaran Umum Capaian Target Karakter Sekolah & Dimensi Unggulan
+      let p1 = `Alhamdulillah, secara keseluruhan ${student.name} telah menunjukkan pencapaian yang ${
+        achievementPct >= 90 ? 'sangat baik dan konsisten' : achievementPct >= 75 ? 'baik dan berkembang positif' : 'terus bertumbuh'
+      } terhadap target pembiasaan karakter sekolah (${achievedCount} dari ${totalTargets} indikator perilaku mencapai kategori Sangat Baik/A maupun Baik/B). `;
+
+      if (strongDims.length > 0) {
+        const dimTexts = strongDims.slice(0, 4).map((d) => DIMENSION_LABELS_ID[d.category] || d.category);
+        p1 += `Ananda sangat menonjol dan membudayakan nilai-nilai karakter terutama pada aspek ${joinListNatural(dimTexts, false)}. `;
+      } else if (solidDims.length > 0) {
+        const dimTexts = solidDims.slice(0, 3).map((d) => DIMENSION_LABELS_ID[d.category] || d.category);
+        p1 += `Ananda menunjukkan konsistensi yang baik pada aspek ${joinListNatural(dimTexts, false)}. `;
+      }
+
+      if (topStrengths.length > 0) {
+        const sampleStrengths = topStrengths
+          .slice(0, 3)
+          .map((s) => formatIndicatorPhrase(s.text));
+        p1 += `Kebiasaan positif yang paling melekat dalam keseharian Ananda di antaranya adalah ${joinListNatural(sampleStrengths, false)}.`;
+      }
+
+      // Paragraf 2: Sinkronisasi Guru & Orang Tua + Target Penguatan & Rekomendasi Tindak Lanjut
+      let p2 = '';
+      if (guruAvg !== '-' && ortuAvg !== '-') {
+        const diff = Math.abs(Number(guruAvg) - Number(ortuAvg));
+        if (diff <= 0.35) {
+          p2 += `Berdasarkan hasil pemantauan kolaboratif antara sekolah (rata-rata ${guruAvg}/4.00) dan orang tua di rumah (rata-rata ${ortuAvg}/4.00), terlihat keselarasan pembiasaan sikap Ananda di kedua lingkungan. `;
+        } else {
+          p2 += `Hasil observasi menunjukkan capaian perilaku di sekolah (rata-rata ${guruAvg}/4.00) dan di rumah (rata-rata ${ortuAvg}/4.00) memiliki dinamika yang saling melengkapi sehingga komunikasi rutin antara wali kelas dan orang tua sangat bermanfaat. `;
+        }
+      }
+
+      if (needsAttention.length > 0) {
+        const focusBehaviors = needsAttention
+          .slice(0, 4)
+          .map((n) => formatIndicatorPhrase(n.text));
+        p2 += `Sebagai target pembinaan berkelanjutan agar seluruh standar karakter sekolah tercapai secara paripurna, Ananda perlu terus didampingi dan diingatkan secara konsisten dalam hal ${joinListNatural(focusBehaviors, false)}. `;
+        p2 += `Dengan pembiasaan positif dan keteladanan bersama antara guru di sekolah serta orang tua di rumah, insyaAllah Ananda akan semakin mandiri dan istikamah mengamalkan seluruh nilai karakter tersebut.`;
+      } else {
+        if (developingDims.length > 0) {
+          const devDimNames = developingDims.map((d) => d.category);
+          p2 += `Untuk pencapaian yang semakin optimal pada semester berikutnya, Ananda didorong untuk terus meningkatkan konsistensi pada dimensi ${joinListNatural(devDimNames, false)} serta menjadi teladan kebaikan bagi teman-teman di lingkungan sekolah.`;
+        } else {
+          p2 += `Pertahankan seluruh pembiasaan akhlak mulia, kedisiplinan, dan kemandirian yang telah terbangun dengan sangat baik ini agar Ananda terus tumbuh menjadi pribadi yang tangguh dan menginspirasi lingkungan sekitarnya.`;
+        }
+      }
+
+      return `${p1.trim()}\n\n${p2.trim()}`;
+    }
+
+    function calculateMode(entriesArray) {
+      if (!entriesArray || entriesArray.length === 0) return null;
+      const scores = entriesArray
+        .map((item) => (typeof item === 'object' ? Number(item.score) : Number(item)))
+        .filter((n) => !isNaN(n));
+      if (scores.length === 0) return null;
+
+      const freq = {};
+      let maxFreq = 0;
+      scores.forEach((val) => {
+        freq[val] = (freq[val] || 0) + 1;
+        if (freq[val] > maxFreq) maxFreq = freq[val];
+      });
+
+      const candidates = Object.keys(freq)
+        .map(Number)
+        .filter((val) => freq[val] === maxFreq);
+
+      return Math.min(...candidates);
+    }
+
+    function scoreToGradeLetter(modeVal) {
+      if (modeVal === 4) return 'A';
+      if (modeVal === 3) return 'B';
+      if (modeVal === 2) return 'C';
+      if (modeVal === 1) return 'D';
+      return '-';
+    }
+
+    function parseChoiceScore(cellValue) {
+      if (cellValue === null || cellValue === undefined) return null;
+      const str = String(cellValue).trim().toUpperCase();
+      if (!str) return null;
+      const firstChar = str.charAt(0);
+      if (firstChar === 'A' || firstChar === '4') return 4;
+      if (firstChar === 'B' || firstChar === '3') return 3;
+      if (firstChar === 'C' || firstChar === '2') return 2;
+      if (firstChar === 'D' || firstChar === '1') return 1;
+      return null;
+    }
+
+    async function buildFormattedRaporWorkbook(
+      student,
+      period,
+      subjects,
+      grades,
+      asasScores,
+      behaviorIndicators,
+      behaviorLogs,
+      behaviorComments,
+      subjectNarratives
+    ) {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Sistem Olah Nilai & Analisis Rapor Guru';
+      wb.created = new Date();
+
+      const FONT_NAME = 'Chinacat';
+
+      const fillDark = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF595959' } };
+      const fillMed = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF7F7F7F' } };
+      const fillLight = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFA5A5A5' } };
+      const fillGreen = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00FF00' } };
+      const fillYellow = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
+      const fillCyan = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00CCFF' } };
+      const fillBlack = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000000' } };
+
+      const bThin = { style: 'thin', color: { argb: 'FF000000' } };
+      const bMed = { style: 'medium', color: { argb: 'FF000000' } };
+      const bThick = { style: 'thick', color: { argb: 'FF000000' } };
+      const bDouble = { style: 'double', color: { argb: 'FF000000' } };
+
+      const styleRange = (ws, r1, c1, r2, c2, opts = {}) => {
+        for (let r = r1; r <= r2; r++) {
+          for (let c = c1; c <= c2; c++) {
+            const cell = ws.getCell(r, c);
+            if (opts.fill) cell.fill = opts.fill;
+            if (opts.font) cell.font = { name: FONT_NAME, ...opts.font };
+            if (opts.alignment) cell.alignment = opts.alignment;
+            if (opts.border) cell.border = { ...cell.border, ...opts.border };
+          }
+        }
+      };
+
+      const applyOuterBorder = (ws, r1, c1, r2, c2, outerStyle = bMed, innerStyle = null) => {
+        for (let r = r1; r <= r2; r++) {
+          for (let c = c1; c <= c2; c++) {
+            const cell = ws.getCell(r, c);
+            const cur = cell.border || {};
+            cell.border = {
+              top: r === r1 ? outerStyle : innerStyle || cur.top,
+              bottom: r === r2 ? outerStyle : innerStyle || cur.bottom,
+              left: c === c1 ? outerStyle : innerStyle || cur.left,
+              right: c === c2 ? outerStyle : innerStyle || cur.right
+            };
+          }
+        }
+      };
+
+      const renderSubjectBlock = (ws, startRow, subj, options = {}) => {
+        const isSheet1 = subj.sheet === 1;
+        const helperColStart = isSheet1 ? 14 : 11;
+        const colKkm = helperColStart;
+        const colNilai = helperColStart + 1;
+        const colAvg = helperColStart + 2;
+        const colAsas = helperColStart + 3;
+
+        const colAvgLetter = ws.getColumn(colAvg).letter;
+        const colAsasLetter = ws.getColumn(colAsas).letter;
+        const colNilaiLetter = ws.getColumn(colNilai).letter;
+
+        const domainGroups = [];
+        subj.indicators.forEach((ind) => {
+          const last = domainGroups[domainGroups.length - 1];
+          if (last && last.domain === ind.domain) {
+            last.items.push(ind);
+          } else {
+            domainGroups.push({ domain: ind.domain, items: [ind] });
+          }
+        });
+
+        let contentRowsCount = 0;
+        domainGroups.forEach((g) => {
+          contentRowsCount += 1 + g.items.length;
+        });
+        if (contentRowsCount < 6) contentRowsCount = 6;
+
+        const rHead1 = startRow;
+        const rHead2 = startRow + 1;
+        const rFirstContent = startRow + 2;
+        const rLastContent = rFirstContent + contentRowsCount - 1;
+
+        ws.getRow(rHead1).height = options.head1Height || 22;
+        ws.getRow(rHead2).height = 16;
+
+        styleRange(ws, rHead1, 1, rHead2, 5, { fill: fillMed });
+        styleRange(ws, rHead1, 7, rHead2, 13, { fill: fillMed });
+
+        ws.getCell(rHead1, 2).value = subj.isEnglish ? 'Subject' : 'Pelajaran';
+        ws.getCell(rHead1, 2).font = { name: FONT_NAME, size: 11, bold: true };
+        ws.getCell(rHead1, 3).value = ':';
+        ws.getCell(rHead1, 3).font = { name: FONT_NAME, size: 11, bold: true };
+        ws.mergeCells(rHead1, 4, rHead1, 5);
+        ws.getCell(rHead1, 4).value = options.customTitle || subj.name;
+        ws.getCell(rHead1, 4).font = { name: FONT_NAME, size: 11, bold: true };
+        ws.getCell(rHead1, 4).alignment = { vertical: 'middle', wrapText: true };
+
+        ws.getCell(rHead2, 2).value = subj.isEnglish ? 'Teacher' : 'Guru';
+        ws.getCell(rHead2, 2).font = { name: FONT_NAME, size: 10 };
+        ws.getCell(rHead2, 3).value = ':';
+        ws.getCell(rHead2, 3).font = { name: FONT_NAME, size: 10 };
+        ws.mergeCells(rHead2, 4, rHead2, 5);
+        ws.getCell(rHead2, 4).value = subj.teacher;
+        ws.getCell(rHead2, 4).font = { name: FONT_NAME, size: 10 };
+
+        ws.mergeCells(rHead1, 6, rHead2, 6);
+        const firstIndRow = rFirstContent + 1;
+        const finalFormula = subj.hasAsas
+          ? `=(70%*${colAvgLetter}${firstIndRow})+(30%*${colAsasLetter}${firstIndRow})`
+          : `=${colAvgLetter}${firstIndRow}`;
+        ws.getCell(rHead1, 6).value = { formula: finalFormula };
+        ws.getCell(rHead1, 6).numFmt = '0.0';
+        ws.getCell(rHead1, 6).font = { name: FONT_NAME, size: 11, bold: true };
+        ws.getCell(rHead1, 6).alignment = { horizontal: 'center', vertical: 'middle' };
+
+        ws.mergeCells(rHead1, 7, rHead1, 9);
+        ws.getCell(rHead1, 7).value = 'Penilaian';
+        ws.getCell(rHead1, 7).font = { name: FONT_NAME, size: 10, bold: true };
+        ws.getCell(rHead1, 7).alignment = { horizontal: 'center', vertical: 'middle' };
+
+        ['M', 'C', 'D'].forEach((lbl, idx) => {
+          const c = ws.getCell(rHead2, 7 + idx);
+          c.value = lbl;
+          c.font = { name: FONT_NAME, size: 10, bold: true };
+          c.alignment = { horizontal: 'center', vertical: 'middle' };
+        });
+
+        ws.mergeCells(rHead1, 10, rHead2, 13);
+        ws.getCell(rHead1, 10).value = subj.isEnglish ? 'Comments' : 'Komentar';
+        ws.getCell(rHead1, 10).font = { name: FONT_NAME, size: 10, bold: true };
+        ws.getCell(rHead1, 10).alignment = { horizontal: 'center', vertical: 'middle' };
+
+        const helperHeaders = [
+          { col: colKkm, text: 'KKM', fill: fillGreen },
+          { col: colNilai, text: 'Nilai', fill: fillYellow },
+          { col: colAvg, text: 'Rata-rata', fill: fillCyan }
+        ];
+        if (subj.hasAsas) helperHeaders.push({ col: colAsas, text: 'ASAS', fill: null });
+
+        helperHeaders.forEach((hh) => {
+          const cell = ws.getCell(rFirstContent, hh.col);
+          cell.value = hh.text;
+          if (hh.fill) cell.fill = hh.fill;
+          cell.font = { name: FONT_NAME, size: 9, bold: true };
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          cell.border = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+        });
+
+        let curRow = rFirstContent;
+        const indicatorRowIndices = [];
+
+        domainGroups.forEach((grp) => {
+          ws.getRow(curRow).height = 16;
+          ws.mergeCells(curRow, 1, curRow, 9);
+          const domCell = ws.getCell(curRow, 1);
+          domCell.value = grp.domain;
+          styleRange(ws, curRow, 1, curRow, 9, {
+            fill: fillLight,
+            font: { size: 9, bold: true },
+            alignment: { vertical: 'middle', indent: 1 },
+            border: { top: bThin, bottom: bThin }
+          });
+
+          if (curRow > rFirstContent) {
+            ws.getCell(curRow, colKkm).fill = fillBlack;
+            ws.getCell(curRow, colNilai).fill = fillBlack;
+          }
+          curRow++;
+
+          grp.items.forEach((ind) => {
+            const textLen = ind.text.length;
+            ws.getRow(curRow).height = textLen > 120 ? 54 : textLen > 75 ? 36 : 24;
+
+            ws.getCell(curRow, 1).value = '●';
+            ws.getCell(curRow, 1).font = { name: FONT_NAME, size: 9 };
+            ws.getCell(curRow, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+            ws.mergeCells(curRow, 2, curRow, 6);
+            const indCell = ws.getCell(curRow, 2);
+            indCell.value = ind.text;
+            indCell.font = { name: FONT_NAME, size: 9 };
+            indCell.alignment = { vertical: 'middle', wrapText: true };
+
+            const mCond = subj.kkm === 81 ? `${colNilaiLetter}${curRow}>=92` : `${colNilaiLetter}${curRow}>=89`;
+            const cCond =
+              subj.kkm === 81
+                ? `AND(${colNilaiLetter}${curRow}>=82,${colNilaiLetter}${curRow}<=91)`
+                : `AND(${colNilaiLetter}${curRow}>=76,${colNilaiLetter}${curRow}<=88)`;
+            const dCond = subj.kkm === 81 ? `${colNilaiLetter}${curRow}<=81` : `${colNilaiLetter}${curRow}<=75`;
+
+            ws.getCell(curRow, 7).value = { formula: `IF(${mCond},"✔","")` };
+            ws.getCell(curRow, 8).value = { formula: `IF(${cCond},"✔","")` };
+            ws.getCell(curRow, 9).value = { formula: `IF(${dCond},"✔","")` };
+
+            [7, 8, 9].forEach((cIdx) => {
+              const chk = ws.getCell(curRow, cIdx);
+              chk.font = { name: FONT_NAME, size: 10, bold: true };
+              chk.alignment = { horizontal: 'center', vertical: 'middle' };
+              chk.border = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+            });
+
+            styleRange(ws, curRow, 1, curRow, 6, { border: { top: bThin, bottom: bThin } });
+
+            const kkmCell = ws.getCell(curRow, colKkm);
+            kkmCell.value = subj.kkm || 75;
+            kkmCell.font = { name: FONT_NAME, size: 9 };
+            kkmCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            kkmCell.border = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+
+            const rawScore = grades[student.id]?.[ind.id]?.score;
+            const valCell = ws.getCell(curRow, colNilai);
+            if (rawScore !== '' && rawScore !== undefined && !isNaN(Number(rawScore))) {
+              valCell.value = Number(rawScore);
+            }
+            valCell.font = { name: FONT_NAME, size: 9, bold: true };
+            valCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            valCell.border = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+
+            indicatorRowIndices.push(curRow);
+            curRow++;
+          });
+        });
+
+        while (curRow <= rLastContent) {
+          ws.getRow(curRow).height = 18;
+          ws.mergeCells(curRow, 1, curRow, 6);
+          styleRange(ws, curRow, 1, curRow, 9, { border: { top: bThin, bottom: bThin } });
+          curRow++;
+        }
+
+        if (indicatorRowIndices.length > 0) {
+          const rStartInd = indicatorRowIndices[0];
+          const rEndInd = indicatorRowIndices[indicatorRowIndices.length - 1];
+          const avgCell = ws.getCell(rStartInd, colAvg);
+          avgCell.value = { formula: `AVERAGE(${colNilaiLetter}${rStartInd}:${colNilaiLetter}${rEndInd})` };
+          avgCell.fill = fillCyan;
+          avgCell.numFmt = '0.0';
+          avgCell.font = { name: FONT_NAME, size: 9, bold: true };
+          avgCell.alignment = { horizontal: 'center', vertical: 'middle' };
+          avgCell.border = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+
+          if (subj.hasAsas) {
+            const asasVal = asasScores[student.id]?.[subj.id];
+            const asasCell = ws.getCell(rStartInd, colAsas);
+            if (asasVal !== '' && asasVal !== undefined && !isNaN(Number(asasVal))) {
+              asasCell.value = Number(asasVal);
+            }
+            asasCell.font = { name: FONT_NAME, size: 9, bold: true };
+            asasCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            asasCell.border = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+          }
+        }
+
+        if (options.isSwimming && student.gender === 'P') {
+          ws.getCell(rFirstContent, 14).value = 'Guru berenang Perempuan';
+          ws.getCell(rFirstContent, 14).font = { name: FONT_NAME, size: 9, bold: true };
+          ws.getCell(rFirstContent + 1, 14).value = 'Irena Putri';
+          ws.getCell(rFirstContent + 1, 14).font = { name: FONT_NAME, size: 9 };
+        }
+
+        const midSplitRow = Math.floor((rFirstContent + rLastContent) / 2);
+
+        ws.mergeCells(rFirstContent, 10, rFirstContent, 13);
+        ws.getCell(rFirstContent, 10).value = subj.isEnglish ? 'Achievements' : 'Capaian';
+        styleRange(ws, rFirstContent, 10, rFirstContent, 13, {
+          fill: fillLight,
+          font: { size: 9, bold: true },
+          alignment: { horizontal: 'center', vertical: 'middle' },
+          border: { top: bThin, bottom: bThin }
+        });
+
+        const dailyNotes = subj.indicators
+          .map((ind) => grades[student.id]?.[ind.id]?.note)
+          .filter((n) => n && n.trim() !== '');
+        const capaianText =
+          subjectNarratives?.[student.id]?.[subj.id]?.capaian ||
+          (dailyNotes.length > 0 ? `Alhamdulillah, ${student.name} ${dailyNotes.join('. ')}.` : '');
+
+        if (midSplitRow - 1 >= rFirstContent + 1) {
+          ws.mergeCells(rFirstContent + 1, 10, midSplitRow - 1, 13);
+          const capBody = ws.getCell(rFirstContent + 1, 10);
+          capBody.value = capaianText;
+          capBody.font = { name: FONT_NAME, size: 9 };
+          capBody.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
+        }
+
+        ws.mergeCells(midSplitRow, 10, midSplitRow, 13);
+        ws.getCell(midSplitRow, 10).value = subj.isEnglish ? 'Recommendations' : 'Rekomendasi';
+        styleRange(ws, midSplitRow, 10, midSplitRow, 13, {
+          fill: fillLight,
+          font: { size: 9, bold: true },
+          alignment: { horizontal: 'center', vertical: 'middle' },
+          border: { top: bThin, bottom: bThin }
+        });
+
+        const rekomendasiText = subjectNarratives?.[student.id]?.[subj.id]?.rekomendasi || '';
+        if (rLastContent >= midSplitRow + 1) {
+          ws.mergeCells(midSplitRow + 1, 10, rLastContent, 13);
+          const rekBody = ws.getCell(midSplitRow + 1, 10);
+          rekBody.value = rekomendasiText;
+          rekBody.font = { name: FONT_NAME, size: 9 };
+          rekBody.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
+        }
+
+        applyOuterBorder(ws, rHead1, 1, rLastContent, 13, bMed);
+        for (let r = rHead1; r <= rLastContent; r++) {
+          ws.getCell(r, 6).border = { ...ws.getCell(r, 6).border, left: bThin, right: bThin };
+          ws.getCell(r, 10).border = { ...ws.getCell(r, 10).border, left: bThin };
+        }
+
+        return rLastContent;
+      };
+
+      const colWidthsAcademic = [2.5, 11.5, 4.5, 2.5, 31, 7.5, 4.2, 4.2, 4.2, 14, 7.5, 8.5, 16, 7.5, 8.5, 11, 8.5];
+
+      [1, 2, 3, 4].forEach((sheetNum) => {
+        const ws = wb.addWorksheet(String(sheetNum), {
+          pageSetup: { paperSize: 14, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+        });
+
+        colWidthsAcademic.forEach((w, idx) => {
+          ws.getColumn(idx + 1).width = w;
+        });
+
+        let cursorRow = 1;
+
+        if (sheetNum === 1) {
+          ws.getRow(1).height = 10;
+          ws.getRow(2).height = 22;
+          ws.getRow(3).height = 22;
+          ws.getRow(4).height = 22;
+          ws.getRow(5).height = 8;
+
+          styleRange(ws, 1, 1, 5, 13, {
+            fill: fillDark,
+            font: { size: 11, bold: true, color: { argb: 'FFFFFFFF' } },
+            alignment: { vertical: 'middle' }
+          });
+
+          ws.getCell(2, 2).value = 'Nama Siswa';
+          ws.getCell(2, 4).value = ':';
+          ws.mergeCells(2, 5, 2, 9);
+          ws.getCell(2, 5).value = student.name;
+
+          ws.getCell(4, 2).value = 'NISN';
+          ws.getCell(4, 4).value = ':';
+          ws.mergeCells(4, 5, 4, 9);
+          ws.getCell(4, 5).value = student.nisn;
+
+          ws.getCell(2, 10).value = 'Kelas';
+          ws.getCell(2, 12).value = ':';
+          ws.getCell(2, 13).value = period.className;
+
+          ws.getCell(3, 10).value = 'Semester';
+          ws.getCell(3, 12).value = ':';
+          ws.getCell(3, 13).value = period.semester;
+
+          ws.getCell(4, 10).value = 'Tahun Ajaran';
+          ws.getCell(4, 12).value = ':';
+          ws.getCell(4, 13).value = period.academicYear;
+
+          applyOuterBorder(ws, 1, 1, 5, 13, bThick);
+          cursorRow = 7;
+        }
+
+        const sheetSubjects = subjects.filter((s) => s.sheet === sheetNum);
+        sheetSubjects.forEach((subj) => {
+          if (sheetNum === 3 && subj.id === 'pjok' && subj.indicators.length > 1) {
+            const landInds = subj.indicators.filter((i) => !i.domain.toLowerCase().includes('renang'));
+            const swimInds = subj.indicators.filter((i) => i.domain.toLowerCase().includes('renang'));
+
+            if (landInds.length > 0) {
+              const endR = renderSubjectBlock(ws, cursorRow, { ...subj, indicators: landInds });
+              cursorRow = endR + 2;
+            }
+            if (swimInds.length > 0) {
+              const endR = renderSubjectBlock(ws, cursorRow, { ...subj, indicators: swimInds }, { isSwimming: true });
+              cursorRow = endR + 2;
+            }
+          } else {
+            const endR = renderSubjectBlock(ws, cursorRow, subj);
+            cursorRow = endR + 2;
+          }
+        });
+      });
+
+      const colWidthsBehavior = [2.5, 18, 3, 13.5, 28, 4.2, 4.2, 4.2, 4.2, 44, 3, 9.5];
+
+      [5, 6].forEach((sheetNum) => {
+        const ws = wb.addWorksheet(String(sheetNum), {
+          pageSetup: { paperSize: 14, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
+        });
+
+        colWidthsBehavior.forEach((w, idx) => {
+          ws.getColumn(idx + 1).width = w;
+        });
+
+        ws.getRow(1).height = 18;
+        ws.getRow(2).height = 18;
+
+        styleRange(ws, 1, 1, 2, 10, { fill: fillMed });
+
+        ws.mergeCells(1, 2, 1, 5);
+        ws.getCell(1, 2).value = 'Rapor Perilaku';
+        ws.getCell(1, 2).font = { name: FONT_NAME, size: 11, bold: true };
+        ws.getCell(1, 2).alignment = { vertical: 'middle' };
+
+        ws.getCell(2, 2).value = 'Guru';
+        ws.getCell(2, 2).font = { name: FONT_NAME, size: 10 };
+        ws.getCell(2, 3).value = ':';
+        ws.getCell(2, 3).font = { name: FONT_NAME, size: 10 };
+        ws.mergeCells(2, 4, 2, 5);
+        ws.getCell(2, 4).value = period.homeroomTeacher.replace(/,.*$/, '');
+        ws.getCell(2, 4).font = { name: FONT_NAME, size: 10 };
+
+        ws.mergeCells(1, 6, 1, 9);
+        ws.getCell(1, 6).value = 'Penilaian';
+        ws.getCell(1, 6).font = { name: FONT_NAME, size: 10, bold: true };
+        ws.getCell(1, 6).alignment = { horizontal: 'center', vertical: 'middle' };
+
+        ['A', 'B', 'C', 'D'].forEach((gradeLtr, idx) => {
+          const c = ws.getCell(2, 6 + idx);
+          c.value = gradeLtr;
+          c.font = { name: FONT_NAME, size: 10, bold: true };
+          c.alignment = { horizontal: 'center', vertical: 'middle' };
+        });
+
+        ws.mergeCells(1, 10, 2, 10);
+        ws.getCell(1, 10).value = 'Komentar';
+        ws.getCell(1, 10).font = { name: FONT_NAME, size: 10, bold: true };
+        ws.getCell(1, 10).alignment = { horizontal: 'center', vertical: 'middle' };
+
+        ws.getCell(2, 12).value = 'Modus';
+        ws.getCell(2, 12).font = { name: FONT_NAME, size: 10, bold: true };
+        ws.getCell(2, 12).alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getCell(2, 12).border = { top: bMed, bottom: bMed, left: bMed, right: bMed };
+
+        const sheetBehaviors = behaviorIndicators.filter((b) => b.sheet === sheetNum);
+        const catGroups = [];
+        sheetBehaviors.forEach((b) => {
+          const last = catGroups[catGroups.length - 1];
+          if (last && last.category === b.category) {
+            last.items.push(b);
+          } else {
+            catGroups.push({ category: b.category, items: [b] });
+          }
+        });
+
+        let curRow = 3;
+        catGroups.forEach((grp) => {
+          ws.getRow(curRow).height = 16;
+          ws.mergeCells(curRow, 1, curRow, 9);
+          ws.getCell(curRow, 1).value = grp.category;
+          styleRange(ws, curRow, 1, curRow, 9, {
+            fill: fillLight,
+            font: { size: 9, bold: true },
+            alignment: { vertical: 'middle', indent: 1 },
+            border: { top: bThin, bottom: bThin }
+          });
+
+          const blk = ws.getCell(curRow, 12);
+          blk.fill = fillBlack;
+          blk.border = { top: bMed, bottom: bMed, left: bMed, right: bMed };
+          curRow++;
+
+          grp.items.forEach((item) => {
+            ws.getRow(curRow).height = item.text.length > 75 ? 28 : 22;
+            ws.getCell(curRow, 1).value = '●';
+            ws.getCell(curRow, 1).font = { name: FONT_NAME, size: 9 };
+            ws.getCell(curRow, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+            ws.mergeCells(curRow, 2, curRow, 5);
+            const txtCell = ws.getCell(curRow, 2);
+            txtCell.value = item.text;
+            txtCell.font = { name: FONT_NAME, size: 9 };
+            txtCell.alignment = { vertical: 'middle', wrapText: true };
+
+            ws.getCell(curRow, 6).value = { formula: `IF(L${curRow}=4,"✔","")` };
+            ws.getCell(curRow, 7).value = { formula: `IF(L${curRow}=3,"✔","")` };
+            ws.getCell(curRow, 8).value = { formula: `IF(L${curRow}=2,"✔","")` };
+            ws.getCell(curRow, 9).value = { formula: `IF(L${curRow}=1,"✔","")` };
+
+            [6, 7, 8, 9].forEach((cIdx) => {
+              const chk = ws.getCell(curRow, cIdx);
+              chk.font = { name: FONT_NAME, size: 10, bold: true };
+              chk.alignment = { horizontal: 'center', vertical: 'middle' };
+              chk.border = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+            });
+
+            styleRange(ws, curRow, 1, curRow, 5, { border: { top: bThin, bottom: bThin } });
+
+            const logs = behaviorLogs[student.id]?.[item.id] || [];
+            const modeVal = calculateMode(logs);
+            const modCell = ws.getCell(curRow, 12);
+            if (modeVal !== null) modCell.value = modeVal;
+            modCell.font = { name: FONT_NAME, size: 10, bold: true };
+            modCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            modCell.border = { top: bMed, bottom: bMed, left: bMed, right: bMed };
+
+            curRow++;
+          });
+        });
+
+        const lastBehaviorRow = curRow - 1;
+
+        ws.mergeCells(3, 10, lastBehaviorRow, 10);
+        const commentCell = ws.getCell(3, 10);
+        // Gunakan narasi eksposisi menyeluruh pada Sheet 6 (atau komentar spesifik bila diisi)
+        const wholeNarration = behaviorComments[student.id]?.whole || '';
+        const specificComment = behaviorComments[student.id]?.[`sheet_${sheetNum}`] || '';
+        commentCell.value =
+          sheetNum === 6
+            ? wholeNarration || specificComment
+            : specificComment || (wholeNarration ? wholeNarration.split('\n\n')[0] : '');
+        commentCell.font = { name: FONT_NAME, size: 10 };
+        commentCell.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
+
+        applyOuterBorder(ws, 1, 1, lastBehaviorRow, 10, bMed);
+        for (let r = 1; r <= lastBehaviorRow; r++) {
+          ws.getCell(r, 6).border = { ...ws.getCell(r, 6).border, left: bThin };
+          ws.getCell(r, 10).border = { ...ws.getCell(r, 10).border, left: bThin };
+        }
+
+        if (sheetNum === 6) {
+          const rDate = lastBehaviorRow + 2;
+          const rSignTitle = rDate + 1;
+          const rSignSpace = rDate + 2;
+          const rSignName = rDate + 3;
+          const rSignNuptk = rDate + 4;
+
+          ws.getRow(rDate).height = 16;
+          ws.getRow(rSignTitle).height = 18;
+          ws.getRow(rSignSpace).height = 68;
+          ws.getRow(rSignName).height = 16;
+          ws.getRow(rSignNuptk).height = 16;
+
+          ws.getCell(rDate, 1).value = period.reportDate;
+          ws.getCell(rDate, 1).font = { name: FONT_NAME, size: 10 };
+
+          ws.mergeCells(rSignTitle, 1, rSignTitle, 4);
+          ws.getCell(rSignTitle, 1).value = 'Orang Tua / Wali';
+          ws.mergeCells(rSignSpace, 1, rSignSpace, 4);
+          ws.mergeCells(rSignName, 1, rSignName, 4);
+          ws.mergeCells(rSignNuptk, 1, rSignNuptk, 4);
+
+          ws.mergeCells(rSignTitle, 5, rSignTitle, 9);
+          ws.getCell(rSignTitle, 5).value = 'Wali Kelas';
+          ws.mergeCells(rSignSpace, 5, rSignSpace, 9);
+          ws.mergeCells(rSignName, 5, rSignName, 9);
+          ws.getCell(rSignName, 5).value = period.homeroomTeacher;
+          ws.mergeCells(rSignNuptk, 5, rSignNuptk, 9);
+          ws.getCell(rSignNuptk, 5).value = `NUPTK: ${period.homeroomNuptk}`;
+
+          ws.getCell(rSignTitle, 10).value = 'Kepala Sekolah';
+          ws.getCell(rSignName, 10).value = period.principal;
+          ws.getCell(rSignNuptk, 10).value = `NUPTK: ${period.principalNuptk}`;
+
+          styleRange(ws, rSignTitle, 1, rSignTitle, 10, {
+            font: { size: 10, bold: true },
+            alignment: { horizontal: 'center', vertical: 'middle' }
+          });
+          styleRange(ws, rSignName, 1, rSignName, 10, {
+            font: { size: 10, bold: true },
+            alignment: { horizontal: 'center', vertical: 'middle' }
+          });
+          styleRange(ws, rSignNuptk, 1, rSignNuptk, 10, {
+            font: { size: 9 },
+            alignment: { horizontal: 'center', vertical: 'middle' }
+          });
+
+          applyOuterBorder(ws, rSignTitle, 1, rSignNuptk, 10, bMed);
+          for (let c = 1; c <= 10; c++) {
+            ws.getCell(rSignTitle, c).border = { ...ws.getCell(rSignTitle, c).border, bottom: bDouble };
+          }
+          for (let r = rSignTitle; r <= rSignNuptk; r++) {
+            ws.getCell(r, 4).border = { ...ws.getCell(r, 4).border, right: bDouble };
+            ws.getCell(r, 5).border = { ...ws.getCell(r, 5).border, left: bDouble };
+            ws.getCell(r, 9).border = { ...ws.getCell(r, 9).border, right: bDouble };
+            ws.getCell(r, 10).border = { ...ws.getCell(r, 10).border, left: bDouble };
+          }
+        }
+      });
+
+      return wb.xlsx.writeBuffer();
+    }
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('nilai');
+      const [lastSavedTime, setLastSavedTime] = useState(() =>
+        new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+      );
+      const [isExporting, setIsExporting] = useState(false);
+
+      const [period, setPeriod] = useState(() => JSON.parse(localStorage.getItem('rapor_period')) || INITIAL_PERIOD);
+      const [students, setStudents] = useState(() => JSON.parse(localStorage.getItem('rapor_students')) || INITIAL_STUDENTS);
+      const [subjects, setSubjects] = useState(() => JSON.parse(localStorage.getItem('rapor_subjects')) || INITIAL_SUBJECTS);
+      const [behaviorIndicators] = useState(INITIAL_BEHAVIOR_INDICATORS);
+      const [narrativeTemplates, setNarrativeTemplates] = useState(
+        () => JSON.parse(localStorage.getItem('rapor_narrative_templates')) || INITIAL_NARRATIVE_TEMPLATES
+      );
+
+      const [grades, setGrades] = useState(() => JSON.parse(localStorage.getItem('rapor_grades')) || {});
+      const [asasScores, setAsasScores] = useState(() => JSON.parse(localStorage.getItem('rapor_asas')) || {});
+      const [itemAnalyses, setItemAnalyses] = useState(() => JSON.parse(localStorage.getItem('rapor_item_analysis')) || {});
+      const [behaviorLogs, setBehaviorLogs] = useState(() => JSON.parse(localStorage.getItem('rapor_behavior_logs')) || {});
+      const [behaviorComments, setBehaviorComments] = useState(() => JSON.parse(localStorage.getItem('rapor_behavior_comments')) || {});
+      const [subjectNarratives, setSubjectNarratives] = useState(() => JSON.parse(localStorage.getItem('rapor_narratives')) || {});
+
+      const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id || '');
+      const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id || '');
+
+      const unifiedMasterInputRef = useRef(null);
+      const raporTemplateInputRef = useRef(null);
+      const behaviorFileInputRef = useRef(null);
+      const itemAnalysisFileInputRef = useRef(null);
+      const backupFileInputRef = useRef(null);
+
+      useEffect(() => {
+        localStorage.setItem('rapor_period', JSON.stringify(period));
+        localStorage.setItem('rapor_students', JSON.stringify(students));
+        localStorage.setItem('rapor_subjects', JSON.stringify(subjects));
+        localStorage.setItem('rapor_narrative_templates', JSON.stringify(narrativeTemplates));
+        localStorage.setItem('rapor_grades', JSON.stringify(grades));
+        localStorage.setItem('rapor_asas', JSON.stringify(asasScores));
+        localStorage.setItem('rapor_item_analysis', JSON.stringify(itemAnalyses));
+        localStorage.setItem('rapor_behavior_logs', JSON.stringify(behaviorLogs));
+        localStorage.setItem('rapor_behavior_comments', JSON.stringify(behaviorComments));
+        localStorage.setItem('rapor_narratives', JSON.stringify(subjectNarratives));
+        setLastSavedTime(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      }, [period, students, subjects, narrativeTemplates, grades, asasScores, itemAnalyses, behaviorLogs, behaviorComments, subjectNarratives]);
+
+      const currentStudent = students.find((s) => s.id === selectedStudentId) || students[0];
+      const currentSubject = subjects.find((s) => s.id === selectedSubjectId) || subjects[0];
+
+      // HELPER HITUNG ANALISIS PERILAKU UNTUK SISWA MANAPUN
+      const computeStudentBehaviorAnalysis = (stuId) => {
+        const studentLogs = behaviorLogs[stuId] || {};
+        const categoryMap = {};
+        const needsAttention = [];
+        const topStrengths = [];
+
+        let guruSum = 0;
+        let guruCount = 0;
+        let ortuSum = 0;
+        let ortuCount = 0;
+        let totalEntries = 0;
+        let totalAssessed = 0;
+
+        behaviorIndicators.forEach((ind) => {
+          const rawLogs = studentLogs[ind.id] || [];
+          const normalizedLogs = rawLogs.map((item) =>
+            typeof item === 'object' ? item : { score: Number(item), role: 'Guru', date: '' }
+          );
+
+          if (normalizedLogs.length > totalEntries) totalEntries = normalizedLogs.length;
+
+          normalizedLogs.forEach((entry) => {
+            if (entry.role === 'Orang tua') {
+              ortuSum += entry.score;
+              ortuCount += 1;
+            } else {
+              guruSum += entry.score;
+              guruCount += 1;
+            }
+          });
+
+          const modeVal = calculateMode(normalizedLogs);
+          const letter = scoreToGradeLetter(modeVal);
+
+          if (!categoryMap[ind.category]) {
+            categoryMap[ind.category] = {
+              category: ind.category,
+              sheet: ind.sheet,
+              totalItems: 0,
+              assessedItems: 0,
+              sumMode: 0,
+              dist: { A: 0, B: 0, C: 0, D: 0 }
+            };
+          }
+          categoryMap[ind.category].totalItems += 1;
+          if (modeVal !== null) {
+            totalAssessed += 1;
+            categoryMap[ind.category].assessedItems += 1;
+            categoryMap[ind.category].sumMode += modeVal;
+            categoryMap[ind.category].dist[letter] += 1;
+            if (modeVal <= 2) needsAttention.push({ ...ind, modeVal, letter });
+            if (modeVal === 4) topStrengths.push({ ...ind, modeVal, letter });
+          }
+        });
+
+        const byCategory = Object.values(categoryMap).map((c) => ({
+          ...c,
+          avgScore: c.assessedItems > 0 ? (c.sumMode / c.assessedItems).toFixed(2) : '0.00',
+          percentage: c.assessedItems > 0 ? Math.round((c.sumMode / (c.assessedItems * 4)) * 100) : 0
+        }));
+
+        return {
+          byCategory,
+          needsAttention,
+          topStrengths,
+          guruAvg: guruCount > 0 ? (guruSum / guruCount).toFixed(2) : '-',
+          ortuAvg: ortuCount > 0 ? (ortuSum / ortuCount).toFixed(2) : '-',
+          totalEntries,
+          totalAssessed,
+          totalTargets: behaviorIndicators.length
+        };
+      };
+
+      const behaviorAnalysisPreview = useMemo(() => {
+        if (!currentStudent) {
+          return { byCategory: [], needsAttention: [], topStrengths: [], guruAvg: '-', ortuAvg: '-', totalEntries: 0, totalAssessed: 0, totalTargets: 60 };
+        }
+        return computeStudentBehaviorAnalysis(currentStudent.id);
+      }, [currentStudent, behaviorLogs, behaviorIndicators]);
+
+      const handleGenerateWholeBehaviorExposition = (stu = currentStudent) => {
+        if (!stu) return;
+        const analysis = computeStudentBehaviorAnalysis(stu.id);
+        const expositionText = composeWholeBehaviorExposition(stu, analysis);
+        setBehaviorComments((prev) => ({
+          ...prev,
+          [stu.id]: {
+            ...(prev[stu.id] || {}),
+            whole: expositionText
+          }
+        }));
+      };
+
+      const handleGenerateAllStudentsBehaviorExposition = () => {
+        const nextComments = { ...behaviorComments };
+        students.forEach((stu) => {
+          const analysis = computeStudentBehaviorAnalysis(stu.id);
+          const expositionText = composeWholeBehaviorExposition(stu, analysis);
+          if (!nextComments[stu.id]) nextComments[stu.id] = {};
+          nextComments[stu.id].whole = expositionText;
+        });
+        setBehaviorComments(nextComments);
+        alert(`Narasi eksposisi rapor perilaku menyeluruh berhasil disusun otomatis untuk seluruh ${students.length} siswa!`);
+      };
+
+      const handleExportBackupJson = () => {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          period,
+          students,
+          subjects,
+          narrativeTemplates,
+          grades,
+          asasScores,
+          itemAnalyses,
+          behaviorLogs,
+          behaviorComments,
+          subjectNarratives
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Backup_Rapor_${period.className.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      const handleImportBackupJson = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const parsed = JSON.parse(evt.target.result);
+            if (parsed.period) setPeriod(parsed.period);
+            if (parsed.students) {
+              setStudents(parsed.students);
+              if (parsed.students[0]) setSelectedStudentId(parsed.students[0].id);
+            }
+            if (parsed.subjects) setSubjects(parsed.subjects);
+            if (parsed.narrativeTemplates) setNarrativeTemplates(parsed.narrativeTemplates);
+            if (parsed.grades) setGrades(parsed.grades);
+            if (parsed.asasScores) setAsasScores(parsed.asasScores);
+            if (parsed.itemAnalyses) setItemAnalyses(parsed.itemAnalyses);
+            if (parsed.behaviorLogs) setBehaviorLogs(parsed.behaviorLogs);
+            if (parsed.behaviorComments) setBehaviorComments(parsed.behaviorComments);
+            if (parsed.subjectNarratives) setSubjectNarratives(parsed.subjectNarratives);
+            alert('Data backup berhasil dipulihkan!');
+          } catch (err) {
+            alert('File backup JSON tidak valid.');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      const handleGradeChange = (studentId, indicatorId, field, value) => {
+        setGrades((prev) => ({
+          ...prev,
+          [studentId]: {
+            ...(prev[studentId] || {}),
+            [indicatorId]: {
+              ...(prev[studentId]?.[indicatorId] || { score: '', note: '' }),
+              [field]: field === 'score' ? (value === '' ? '' : Math.min(100, Math.max(0, Number(value)))) : value
+            }
+          }
+        }));
+      };
+
+      const handleAsasChange = (studentId, subjectId, value) => {
+        setAsasScores((prev) => ({
+          ...prev,
+          [studentId]: {
+            ...(prev[studentId] || {}),
+            [subjectId]: value === '' ? '' : Math.min(100, Math.max(0, Number(value)))
+          }
+        }));
+      };
+
+      const subjectSummary = useMemo(() => {
+        if (!currentStudent || !currentSubject) return { avg: 0, asas: 0, final: 0 };
+        const indScores = currentSubject.indicators
+          .map((ind) => grades[currentStudent.id]?.[ind.id]?.score)
+          .filter((val) => val !== '' && val !== undefined && !isNaN(Number(val)))
+          .map(Number);
+
+        const avg = indScores.length > 0 ? indScores.reduce((a, b) => a + b, 0) / indScores.length : 0;
+        const asas = Number(asasScores[currentStudent.id]?.[currentSubject.id] || 0);
+        const final = currentSubject.hasAsas ? 0.7 * avg + 0.3 * asas : avg;
+
+        return { avg: avg.toFixed(1), asas, final: final.toFixed(1) };
+      }, [currentStudent, currentSubject, grades, asasScores]);
+
+      const currentAnalysis = itemAnalyses[selectedSubjectId] || {
+        questions: [
+          { no: 1, indicatorId: currentSubject?.indicators[0]?.id || '', maxScore: 10 },
+          { no: 2, indicatorId: currentSubject?.indicators[0]?.id || '', maxScore: 10 },
+          { no: 3, indicatorId: currentSubject?.indicators[1]?.id || currentSubject?.indicators[0]?.id || '', maxScore: 10 },
+          { no: 4, indicatorId: currentSubject?.indicators[1]?.id || currentSubject?.indicators[0]?.id || '', maxScore: 10 },
+          { no: 5, indicatorId: currentSubject?.indicators[2]?.id || currentSubject?.indicators[0]?.id || '', maxScore: 10 }
+        ],
+        studentScores: {}
+      };
+
+      const updateAnalysis = (updatedObj) => {
+        setItemAnalyses((prev) => ({ ...prev, [selectedSubjectId]: updatedObj }));
+      };
+
+      const addQuestionToAnalysis = () => {
+        const nextNo = currentAnalysis.questions.length + 1;
+        updateAnalysis({
+          ...currentAnalysis,
+          questions: [...currentAnalysis.questions, { no: nextNo, indicatorId: currentSubject?.indicators[0]?.id || '', maxScore: 10 }]
+        });
+      };
+
+      const handleQuestionMetaChange = (qIndex, field, value) => {
+        const updatedQs = [...currentAnalysis.questions];
+        updatedQs[qIndex] = { ...updatedQs[qIndex], [field]: field === 'maxScore' ? Number(value) || 1 : value };
+        updateAnalysis({ ...currentAnalysis, questions: updatedQs });
+      };
+
+      const handleStudentQuestionScore = (studentId, qNo, maxScore, value) => {
+        const numVal = value === '' ? '' : Math.min(maxScore, Math.max(0, Number(value)));
+        updateAnalysis({
+          ...currentAnalysis,
+          studentScores: {
+            ...currentAnalysis.studentScores,
+            [studentId]: { ...(currentAnalysis.studentScores[studentId] || {}), [qNo]: numVal }
+          }
+        });
+      };
+
+      const syncAnalysisToGrades = () => {
+        const updatedGrades = { ...grades };
+        students.forEach((stu) => {
+          if (!updatedGrades[stu.id]) updatedGrades[stu.id] = {};
+          const indicatorTotals = {};
+
+          currentAnalysis.questions.forEach((q) => {
+            const sc = currentAnalysis.studentScores[stu.id]?.[q.no];
+            if (sc !== '' && sc !== undefined && q.indicatorId) {
+              if (!indicatorTotals[q.indicatorId]) indicatorTotals[q.indicatorId] = { earned: 0, max: 0 };
+              indicatorTotals[q.indicatorId].earned += Number(sc);
+              indicatorTotals[q.indicatorId].max += Number(q.maxScore);
+            }
+          });
+
+          Object.entries(indicatorTotals).forEach(([indId, data]) => {
+            if (data.max > 0) {
+              const pctScore = Math.round((data.earned / data.max) * 100);
+              updatedGrades[stu.id][indId] = { ...(updatedGrades[stu.id][indId] || { note: '' }), score: pctScore };
+            }
+          });
+        });
+
+        setGrades(updatedGrades);
+        alert('Skor butir soal berhasil dikonversi dan disinkronkan ke Nilai Indikator!');
+      };
+
+      const handleSetBulkQuestions = () => {
+        const raw = prompt('Masukkan jumlah total butir soal untuk mapel ' + currentSubject.name + ' (1 - 100):', String(currentAnalysis.questions.length));
+        if (raw === null) return;
+        const count = parseInt(raw, 10);
+        if (isNaN(count) || count < 1 || count > 100) {
+          alert('Jumlah soal harus berupa angka antara 1 sampai 100.');
+          return;
+        }
+        const defaultMax = Number((100 / count).toFixed(2));
+        const inds = currentSubject.indicators || [];
+        const newQs = [];
+        for (let i = 1; i <= count; i++) {
+          const targetInd = inds.length > 0 ? inds[(i - 1) % inds.length].id : '';
+          newQs.push({ no: i, indicatorId: targetInd, maxScore: defaultMax });
+        }
+        updateAnalysis({ ...currentAnalysis, questions: newQs });
+      };
+
+      const handleDownloadItemAnalysisTemplate = () => {
+        if (!currentSubject) return;
+        const wb = XLSX.utils.book_new();
+        const qs = currentAnalysis.questions || [];
+        const inds = currentSubject.indicators || [];
+
+        // Row 1: Metadata for safe auto-detection on upload
+        const row1 = [
+          'TEMPLATE_ANALISIS_SOAL_V3',
+          `SUBJECT_ID:${currentSubject.id}`,
+          `MAPEL:${currentSubject.name}`,
+          `KELAS:${period.className}`
+        ];
+
+        // Row 2: Poin Rapor mapping & Max Score info
+        const row2 = ['PEMETAAN_POIN_RAPOR', '', ''];
+        qs.forEach((q) => {
+          const ind = inds.find((i) => i.id === q.indicatorId);
+          const shortDomain = ind ? ind.domain : 'Indikator';
+          row2.push(`${shortDomain} (Max:${q.maxScore})`);
+        });
+        if (currentSubject.hasAsas) row2.push('BOBOT_30%');
+        inds.forEach((ind, idx) => row2.push(`CATATAN_POIN_${idx + 1}`));
+
+        // Row 3: Visible Column Headers
+        const row3 = ['No', 'NISN', 'Nama Siswa'];
+        qs.forEach((q) => row3.push(`Soal #${q.no}`));
+        if (currentSubject.hasAsas) row3.push('Nilai ASAS (0-100)');
+        inds.forEach((ind, idx) => {
+          const shortLabel = ind.text.length > 35 ? ind.text.slice(0, 35) + '...' : ind.text;
+          row3.push(`Catatan [Poin ${idx + 1}: ${shortLabel}]`);
+        });
+
+        const wsData = [row1, row2, row3];
+
+        students.forEach((stu, sIdx) => {
+          const stuScores = currentAnalysis.studentScores?.[stu.id] || {};
+          const stuGrades = grades[stu.id] || {};
+          const r = [sIdx + 1, stu.nisn || '-', stu.name];
+
+          qs.forEach((q) => {
+            const val = stuScores[q.no];
+            r.push(val !== undefined && val !== '' ? val : '');
+          });
+
+          if (currentSubject.hasAsas) {
+            const asasVal = asasScores[stu.id]?.[currentSubject.id];
+            r.push(asasVal !== undefined && asasVal !== '' ? asasVal : '');
+          }
+
+          inds.forEach((ind) => {
+            r.push(stuGrades[ind.id]?.note || '');
+          });
+
+          wsData.push(r);
+        });
+
+        const ws1 = XLSX.utils.aoa_to_sheet(wsData);
+        const cols = [{ wch: 5 }, { wch: 15 }, { wch: 28 }];
+        qs.forEach(() => cols.push({ wch: 13 }));
+        if (currentSubject.hasAsas) cols.push({ wch: 18 });
+        inds.forEach(() => cols.push({ wch: 36 }));
+        ws1['!cols'] = cols;
+        XLSX.utils.book_append_sheet(wb, ws1, 'Input Skor & Catatan');
+
+        // Sheet 2: Panduan & Pemetaan Soal
+        const guideRows = [
+          ['PANDUAN TEMPLATE ANALISIS BUTIR SOAL & CATATAN HARIAN'],
+          ['Mata Pelajaran', currentSubject.name],
+          ['Guru Pengampu', currentSubject.teacher || '-'],
+          ['Kelas / Semester', `${period.className} / Semester ${period.semester}`],
+          [],
+          ['PETUNJUK PENGISIAN:'],
+          ['1. Jangan mengubah 3 baris header teratas maupun kolom NISN & Nama Siswa pada sheet "Input Skor & Catatan".'],
+          ['2. Isi perolehan skor siswa pada kolom Soal #1 s.d. Soal #' + qs.length + ' sesuai skor maksimal tiap soal.'],
+          ['3. Isi kolom Nilai ASAS (0-100) jika tersedia, dan tuliskan Catatan Harian observasi siswa pada kolom Catatan [Poin ...].'],
+          ['4. Simpan file ini, lalu unggah kembali melalui tombol "↑ Unggah Hasil Analisis Soal (.xlsx)" di Tab Analisis Butir Soal.'],
+          [],
+          ['DAFTAR PEMETAAN BUTIR SOAL KE POIN RAPOR:'],
+          ['No. Soal', 'Elemen / Domain', 'Poin Rapor (Indikator Capaian)', 'Skor Maksimal']
+        ];
+        qs.forEach((q) => {
+          const ind = inds.find((i) => i.id === q.indicatorId);
+          guideRows.push([
+            `Soal #${q.no}`,
+            ind ? ind.domain : '-',
+            ind ? ind.text : '-',
+            q.maxScore
+          ]);
+        });
+        const ws2 = XLSX.utils.aoa_to_sheet(guideRows);
+        ws2['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 58 }, { wch: 15 }];
+        XLSX.utils.book_append_sheet(wb, ws2, 'Panduan & Pemetaan Soal');
+
+        const safeName = currentSubject.name.replace(/[^a-zA-Z0-9]/g, '_');
+        XLSX.writeFile(wb, `Template_Analisis_Soal_${safeName}.xlsx`);
+      };
+
+      const handleUploadItemAnalysisExcel = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const data = new Uint8Array(evt.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const sheetName = wb.SheetNames.includes('Input Skor & Catatan') ? 'Input Skor & Catatan' : wb.SheetNames[0];
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+
+            if (!rows || rows.length < 4) {
+              alert('Format file Excel tidak valid. Pastikan menggunakan file dari "Unduh Template Analisis Soal (.xlsx)".');
+              return;
+            }
+
+            let targetSubject = currentSubject;
+            const metaSubj = String(rows[0][1] || '').trim();
+            if (metaSubj.startsWith('SUBJECT_ID:')) {
+              const parsedSubjId = metaSubj.replace('SUBJECT_ID:', '').trim();
+              const foundSubj = subjects.find((s) => s.id === parsedSubjId);
+              if (foundSubj) {
+                targetSubject = foundSubj;
+                setSelectedSubjectId(foundSubj.id);
+              }
+            }
+
+            const targetAnalysis = itemAnalyses[targetSubject.id] || currentAnalysis;
+            const qs = targetAnalysis.questions || [];
+            const inds = targetSubject.indicators || [];
+            const headerRow3 = rows[2].map((h) => String(h).trim());
+
+            const qColMap = {}; // colIdx -> q.no
+            let asasColIdx = -1;
+            const noteColMap = {}; // colIdx -> ind.id
+
+            headerRow3.forEach((colTitle, cIdx) => {
+              if (colTitle.startsWith('Soal #')) {
+                const qNo = parseInt(colTitle.replace('Soal #', '').trim(), 10);
+                if (!isNaN(qNo)) qColMap[cIdx] = qNo;
+              } else if (colTitle.toLowerCase().includes('nilai asas')) {
+                asasColIdx = cIdx;
+              } else if (colTitle.startsWith('Catatan [Poin ')) {
+                const matchNum = colTitle.match(/^Catatan \[Poin (\d+):/);
+                if (matchNum) {
+                  const poinIdx = parseInt(matchNum[1], 10) - 1;
+                  if (inds[poinIdx]) noteColMap[cIdx] = inds[poinIdx].id;
+                }
+              }
+            });
+
+            const nextStudentScores = JSON.parse(JSON.stringify(targetAnalysis.studentScores || {}));
+            const nextGrades = JSON.parse(JSON.stringify(grades));
+            const nextAsas = JSON.parse(JSON.stringify(asasScores));
+            let matchedStudents = 0;
+
+            for (let r = 3; r < rows.length; r++) {
+              const row = rows[r];
+              const nisn = String(row[1] || '').trim();
+              const rawName = String(row[2] || '').trim();
+              if (!nisn && !rawName) continue;
+
+              let stu = students.find((s) => nisn && nisn !== '-' && String(s.nisn).trim() === nisn);
+              if (!stu && rawName) {
+                stu = students.find((s) => normalizeText(s.name) === normalizeText(rawName));
+              }
+              if (!stu) continue;
+
+              matchedStudents += 1;
+              if (!nextStudentScores[stu.id]) nextStudentScores[stu.id] = {};
+              if (!nextGrades[stu.id]) nextGrades[stu.id] = {};
+              if (!nextAsas[stu.id]) nextAsas[stu.id] = {};
+
+              // 1. Read Question Scores
+              Object.entries(qColMap).forEach(([cIdxStr, qNo]) => {
+                const rawVal = row[Number(cIdxStr)];
+                if (rawVal !== '' && rawVal !== null && !isNaN(Number(rawVal))) {
+                  nextStudentScores[stu.id][qNo] = Number(rawVal);
+                }
+              });
+
+              // 2. Read ASAS Score
+              if (asasColIdx !== -1) {
+                const rawAsas = row[asasColIdx];
+                if (rawAsas !== '' && rawAsas !== null && !isNaN(Number(rawAsas))) {
+                  nextAsas[stu.id][targetSubject.id] = Math.min(100, Math.max(0, Number(rawAsas)));
+                }
+              }
+
+              // 3. Read Daily Notes per Poin Rapor
+              Object.entries(noteColMap).forEach(([cIdxStr, indId]) => {
+                const noteTxt = String(row[Number(cIdxStr)] || '').trim();
+                if (noteTxt) {
+                  nextGrades[stu.id][indId] = {
+                    ...(nextGrades[stu.id][indId] || { score: '', note: '' }),
+                    note: noteTxt
+                  };
+                }
+              });
+
+              // 4. Auto-convert Question Scores -> Indicator Grades (0-100)
+              const indicatorTotals = {};
+              qs.forEach((q) => {
+                const sc = nextStudentScores[stu.id]?.[q.no];
+                if (sc !== '' && sc !== undefined && !isNaN(Number(sc)) && q.indicatorId) {
+                  if (!indicatorTotals[q.indicatorId]) indicatorTotals[q.indicatorId] = { earned: 0, max: 0 };
+                  indicatorTotals[q.indicatorId].earned += Number(sc);
+                  indicatorTotals[q.indicatorId].max += Number(q.maxScore);
+                }
+              });
+
+              Object.entries(indicatorTotals).forEach(([indId, tot]) => {
+                if (tot.max > 0) {
+                  const pctScore = Math.min(100, Math.max(0, Math.round((tot.earned / tot.max) * 100)));
+                  nextGrades[stu.id][indId] = {
+                    ...(nextGrades[stu.id][indId] || { note: '' }),
+                    score: pctScore
+                  };
+                }
+              });
+            }
+
+            setItemAnalyses((prev) => ({
+              ...prev,
+              [targetSubject.id]: { ...targetAnalysis, studentScores: nextStudentScores }
+            }));
+            setGrades(nextGrades);
+            setAsasScores(nextAsas);
+
+            alert(
+              `Berhasil mengimpor hasil Analisis Soal (${targetSubject.name}) untuk ${matchedStudents} siswa!
+Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan Harian di Tab Input Nilai.`
+            );
+          } catch (err) {
+            console.error(err);
+            alert('Terjadi kesalahan saat membaca file Analisis Soal. Pastikan format file valid (.xlsx).');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      const questionStats = useMemo(() => {
+        return currentAnalysis.questions.map((q) => {
+          let totalEarned = 0;
+          let count = 0;
+          students.forEach((stu) => {
+            const sc = currentAnalysis.studentScores[stu.id]?.[q.no];
+            if (sc !== '' && sc !== undefined) {
+              totalEarned += Number(sc);
+              count += 1;
+            }
+          });
+          const difficultyIndex = count > 0 && q.maxScore > 0 ? totalEarned / (count * q.maxScore) : null;
+          let category = 'Belum ada data';
+          if (difficultyIndex !== null) {
+            if (difficultyIndex > 0.7) category = 'Mudah';
+            else if (difficultyIndex >= 0.3) category = 'Sedang';
+            else category = 'Sukar (Perlu Remedial)';
+          }
+          return { ...q, difficultyIndex: difficultyIndex !== null ? difficultyIndex.toFixed(2) : '-', category };
+        });
+      }, [currentAnalysis, students]);
+
+      const [behaviorImportMode, setBehaviorImportMode] = useState('replace');
+
+      const handleUploadBehaviorFormResponses = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+
+            // Check if Sheet1 has the horizontal matrix structure (Row 0: 'Nama Siswa' in col 0, student names repeated across cols; Col 0 rows 1..N: behavior indicators)
+            let isHorizontalMatrixSheet1 = false;
+            let sheet1Rows = null;
+            if (workbook.SheetNames.includes('Sheet1')) {
+              const candidateRows = XLSX.utils.sheet_to_json(workbook.Sheets['Sheet1'], { header: 1, defval: '' });
+              if (candidateRows && candidateRows.length >= 10 && candidateRows[0].length >= 5) {
+                const firstCellNorm = normalizeText(candidateRows[0][0]);
+                const hasModusHeader = candidateRows[0].some((c) => normalizeText(c).startsWith('modus'));
+                if (firstCellNorm.includes('namasiswa') || hasModusHeader) {
+                  isHorizontalMatrixSheet1 = true;
+                  sheet1Rows = candidateRows;
+                }
+              }
+            }
+
+            let updatedStudentsList = [...students];
+            const findOrCreateStudentId = (rawName) => {
+              const cleanName = String(rawName).trim();
+              const normName = normalizeText(cleanName);
+              let existing = updatedStudentsList.find((s) => normalizeText(s.name) === normName);
+              if (!existing) {
+                existing = {
+                  id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                  nisn: '-',
+                  name: cleanName,
+                  gender: 'L'
+                };
+                updatedStudentsList.push(existing);
+              }
+              return existing.id;
+            };
+
+            const nextBehaviorLogs = behaviorImportMode === 'replace' ? {} : JSON.parse(JSON.stringify(behaviorLogs));
+
+            if (isHorizontalMatrixSheet1 && sheet1Rows) {
+              // === PARSER KHUSUS SHEET1 (MATRIKS HORIZONTAL SISWA DI KOLOM, INDIKATOR DI BARIS) ===
+              const headerRow = sheet1Rows[0];
+              const colToStudentId = {};
+              const studentColsCount = {};
+
+              for (let c = 1; c < headerRow.length; c++) {
+                const rawHeader = String(headerRow[c] || '').trim();
+                if (!rawHeader) continue;
+                const hNorm = normalizeText(rawHeader);
+                // Skip summary 'modus ...' columns because we ingest all individual observer columns so mode & counts are exact
+                if (hNorm.startsWith('modus')) continue;
+
+                const stuId = findOrCreateStudentId(rawHeader);
+                colToStudentId[c] = stuId;
+                studentColsCount[stuId] = (studentColsCount[stuId] || 0) + 1;
+              }
+
+              let matchedIndicatorRows = 0;
+
+              for (let r = 1; r < sheet1Rows.length; r++) {
+                const row = sheet1Rows[r];
+                const indText = String(row[0] || '').trim();
+                if (!indText) continue;
+                const iNorm = normalizeText(indText);
+                if (!iNorm) continue;
+
+                const matchedIds = behaviorIndicators
+                  .filter((ind) => {
+                    const targetNorm = normalizeText(ind.text);
+                    return targetNorm === iNorm || targetNorm.includes(iNorm) || iNorm.includes(targetNorm);
+                  })
+                  .map((ind) => ind.id);
+
+                if (matchedIds.length === 0) continue;
+                matchedIndicatorRows += 1;
+
+                Object.entries(colToStudentId).forEach(([colIdxStr, stuId]) => {
+                  const cIdx = Number(colIdxStr);
+                  const scoreVal = parseChoiceScore(row[cIdx]);
+                  if (scoreVal !== null) {
+                    if (!nextBehaviorLogs[stuId]) nextBehaviorLogs[stuId] = {};
+                    matchedIds.forEach((indId) => {
+                      if (!nextBehaviorLogs[stuId][indId]) nextBehaviorLogs[stuId][indId] = [];
+                      // First column for a student is typically Orang Tua / Wali, remaining are Guru (or vice versa; overall mode uses all entries)
+                      const entryIdx = nextBehaviorLogs[stuId][indId].length;
+                      const role = entryIdx === 0 && studentColsCount[stuId] > 1 ? 'Orang tua' : 'Guru';
+                      nextBehaviorLogs[stuId][indId].push({ score: scoreVal, role, date: '' });
+                    });
+                  }
+                });
+              }
+
+              if (matchedIndicatorRows === 0) {
+                alert('Tidak ada baris indikator perilaku yang cocok di Sheet1.');
+                return;
+              }
+
+              if (
+                behaviorImportMode === 'replace' &&
+                updatedStudentsList.length > 3 &&
+                updatedStudentsList.slice(0, 3).every((s) => ['s1', 's2', 's3'].includes(s.id))
+              ) {
+                updatedStudentsList = updatedStudentsList.slice(3);
+              }
+
+              setStudents(updatedStudentsList);
+              if (updatedStudentsList.length > 0) {
+                setSelectedStudentId(updatedStudentsList[0].id);
+              }
+              setBehaviorLogs(nextBehaviorLogs);
+
+              alert(
+                `Berhasil membaca matriks "Sheet1" (${matchedIndicatorRows} indikator perilaku) untuk ${Object.keys(studentColsCount).length} siswa!`
+              );
+              return;
+            }
+
+            // === FALLBACK: PARSER STANDAR 'Form Responses 1' (BARIS = RESPON, KOLOM = INDIKATOR) ===
+            const targetSheetName =
+              workbook.SheetNames.find((name) => name.toLowerCase().includes('form responses')) || workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[targetSheetName];
+            const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+
+            if (!rows || rows.length < 2) {
+              alert('File Form Responses kosong atau tidak memiliki baris jawaban.');
+              return;
+            }
+
+            const headers = rows[0].map((h) => String(h).trim());
+            const headersNorm = headers.map(normalizeText);
+
+            const nameColIdx = headersNorm.findIndex((h) => h.includes('namasiswa') || h === 'nama');
+            const roleColIdx = headersNorm.findIndex((h) => h.includes('diisioleh') || h.includes('penilai') || h.includes('peran'));
+            const dateColIdx = headersNorm.findIndex((h) => h.includes('tanggal') || h.includes('timestamp'));
+
+            if (nameColIdx === -1) {
+              alert('Kolom "Nama Siswa" tidak ditemukan di baris pertama file.');
+              return;
+            }
+
+            const colToIndicatorIds = {};
+            let matchedIndicatorCount = 0;
+
+            headers.forEach((hText, colIdx) => {
+              if (colIdx === nameColIdx || colIdx === roleColIdx || colIdx === dateColIdx) return;
+              const hNorm = normalizeText(hText);
+              if (!hNorm) return;
+
+              const matchedIds = behaviorIndicators
+                .filter((ind) => {
+                  const iNorm = normalizeText(ind.text);
+                  return iNorm === hNorm || iNorm.includes(hNorm) || hNorm.includes(iNorm);
+                })
+                .map((ind) => ind.id);
+
+              if (matchedIds.length > 0) {
+                colToIndicatorIds[colIdx] = matchedIds;
+                matchedIndicatorCount += 1;
+              }
+            });
+
+            if (matchedIndicatorCount === 0) {
+              alert('Tidak ada kolom indikator perilaku yang cocok. Pastikan file berasal dari Form Isian Data Rapor Perilaku.');
+              return;
+            }
+
+            let processedRows = 0;
+
+            for (let r = 1; r < rows.length; r++) {
+              const row = rows[r];
+              const studentName = String(row[nameColIdx] || '').trim();
+              if (!studentName) continue;
+
+              const stuId = findOrCreateStudentId(studentName);
+              if (!nextBehaviorLogs[stuId]) nextBehaviorLogs[stuId] = {};
+
+              const roleRaw = roleColIdx !== -1 ? String(row[roleColIdx] || '').trim() : 'Guru';
+              const role = roleRaw.toLowerCase().includes('orang') ? 'Orang tua' : 'Guru';
+              const dateVal = dateColIdx !== -1 ? String(row[dateColIdx] || '').trim() : '';
+
+              Object.entries(colToIndicatorIds).forEach(([colIdxStr, indIds]) => {
+                const scoreVal = parseChoiceScore(row[Number(colIdxStr)]);
+                if (scoreVal !== null) {
+                  indIds.forEach((indId) => {
+                    if (!nextBehaviorLogs[stuId][indId]) nextBehaviorLogs[stuId][indId] = [];
+                    nextBehaviorLogs[stuId][indId].push({ score: scoreVal, role, date: dateVal });
+                  });
+                }
+              });
+
+              processedRows += 1;
+            }
+
+            if (
+              behaviorImportMode === 'replace' &&
+              updatedStudentsList.length > 3 &&
+              updatedStudentsList.slice(0, 3).every((s) => ['s1', 's2', 's3'].includes(s.id))
+            ) {
+              updatedStudentsList = updatedStudentsList.slice(3);
+            }
+
+            setStudents(updatedStudentsList);
+            if (updatedStudentsList.length > 0) {
+              setSelectedStudentId(updatedStudentsList[0].id);
+            }
+            setBehaviorLogs(nextBehaviorLogs);
+
+            alert(
+              `Berhasil mengolah ${processedRows} baris respon dari "${targetSheetName}" (${matchedIndicatorCount} kolom indikator cocok) untuk ${updatedStudentsList.length} siswa!`
+            );
+          } catch (err) {
+            alert('Terjadi kesalahan saat membaca file Form Responses. Pastikan format file valid (.xlsx / .csv).');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      const addBehaviorObservation = (studentId, behaviorId, scoreVal) => {
+        setBehaviorLogs((prev) => {
+          const existing = prev[studentId]?.[behaviorId] || [];
+          return {
+            ...prev,
+            [studentId]: {
+              ...(prev[studentId] || {}),
+              [behaviorId]: [...existing, { score: Number(scoreVal), role: 'Guru', date: new Date().toISOString().slice(0, 10) }]
+            }
+          };
+        });
+      };
+
+      const resetBehaviorObservation = (studentId, behaviorId) => {
+        setBehaviorLogs((prev) => ({
+          ...prev,
+          [studentId]: { ...(prev[studentId] || {}), [behaviorId]: [] }
+        }));
+      };
+
+      const handleGenerateSingleNarrative = () => {
+        if (!currentStudent || !currentSubject) return;
+        const generated = composeStudentSubjectNarrative(
+          currentStudent,
+          currentSubject,
+          grades[currentStudent.id] || {},
+          narrativeTemplates
+        );
+        setSubjectNarratives((prev) => ({
+          ...prev,
+          [currentStudent.id]: {
+            ...(prev[currentStudent.id] || {}),
+            [currentSubject.id]: generated
+          }
+        }));
+      };
+
+      const handleGenerateAllStudentsNarrative = () => {
+        if (!currentSubject) return;
+        const nextNarratives = { ...subjectNarratives };
+        students.forEach((stu) => {
+          const generated = composeStudentSubjectNarrative(
+            stu,
+            currentSubject,
+            grades[stu.id] || {},
+            narrativeTemplates
+          );
+          if (!nextNarratives[stu.id]) nextNarratives[stu.id] = {};
+          nextNarratives[stu.id][currentSubject.id] = generated;
+        });
+        setSubjectNarratives(nextNarratives);
+        alert(`Narasi Capaian & Rekomendasi berhasil disusun otomatis untuk seluruh ${students.length} siswa pada mapel ${currentSubject.name}!`);
+      };
+
+      const handleUpdateTemplate = (bandKey, field, val) => {
+        setNarrativeTemplates((prev) => ({
+          ...prev,
+          [bandKey]: {
+            ...prev[bandKey],
+            [field]: val
+          }
+        }));
+      };
+
+      const [newIndDomain, setNewIndDomain] = useState('');
+      const [newIndText, setNewIndText] = useState('');
+      const [newStuName, setNewStuName] = useState('');
+      const [newStuNisn, setNewStuNisn] = useState('');
+      const [newStuGender, setNewStuGender] = useState('L');
+      const [masterImportMode, setMasterImportMode] = useState('replace');
+
+      const handleAddIndicator = (e) => {
+        e.preventDefault();
+        if (!newIndDomain.trim() || !newIndText.trim()) return;
+        const newInd = { id: `${selectedSubjectId}_${Date.now()}`, domain: newIndDomain.trim(), text: newIndText.trim() };
+        setSubjects((prev) =>
+          prev.map((subj) => (subj.id === selectedSubjectId ? { ...subj, indicators: [...subj.indicators, newInd] } : subj))
+        );
+        setNewIndText('');
+      };
+
+      const handleDeleteIndicator = (indId) => {
+        if (!window.confirm('Hapus poin rapor ini dari mata pelajaran?')) return;
+        setSubjects((prev) =>
+          prev.map((subj) =>
+            subj.id === selectedSubjectId ? { ...subj, indicators: subj.indicators.filter((i) => i.id !== indId) } : subj
+          )
+        );
+      };
+
+      const handleUpdateSubjectMeta = (field, value) => {
+        setSubjects((prev) =>
+          prev.map((subj) => (subj.id === selectedSubjectId ? { ...subj, [field]: value } : subj))
+        );
+      };
+
+      // UNDUH TEMPLATE MASTER TERPADU (.XLSX DENGAN 2 SHEET)
+      const downloadUnifiedMasterTemplate = () => {
+        const wb = XLSX.utils.book_new();
+
+        // Sheet 1: Daftar Siswa
+        const stuRows = [
+          ['NISN', 'Nama Lengkap', 'Jenis Kelamin (L/P)'],
+          ['0134567891', 'Ahmad Fauzan Al-Ghifari', 'L'],
+          ['0134567892', 'Aisyah Putri Ramadhani', 'P'],
+          ['0134567893', 'Muhammad Rizky Pratama', 'L']
+        ];
+        const wsStu = XLSX.utils.aoa_to_sheet(stuRows);
+        wsStu['!cols'] = [{ wch: 18 }, { wch: 36 }, { wch: 22 }];
+        XLSX.utils.book_append_sheet(wb, wsStu, 'Daftar Siswa');
+
+        // Sheet 2: Mapel, Guru & Poin Rapor
+        const indRows = [
+          ['Mata Pelajaran', 'Nama Guru', 'Elemen / Domain', 'Poin Rapor'],
+          ['Pendidikan Agama Islam dan Budi Pekerti', 'Teguh Saputra', "Al-Qur'an dan Hadis", 'Memahami surah At-Tin'],
+          ['Bahasa Indonesia', 'Farhan Nugraha Fachrudin', 'Menyimak', 'Menganalisis informasi dengan mengidentifikasikan urutan proses kejadian dan nilai-nilai dari berbagai tipe teks fiksi'],
+          ['Matematika', 'Farhan Nugraha Fachrudin', 'Bilangan', 'Menyelesaikan masalah yang berkaitan dengan uang']
+        ];
+        const wsInd = XLSX.utils.aoa_to_sheet(indRows);
+        wsInd['!cols'] = [{ wch: 38 }, { wch: 28 }, { wch: 26 }, { wch: 65 }];
+        XLSX.utils.book_append_sheet(wb, wsInd, 'Mapel, Guru & Poin Rapor');
+
+        XLSX.writeFile(wb, 'Template_Master_Rapor_Terpadu.xlsx');
+      };
+
+      // UNGGAH TEMPLATE MASTER TERPADU (MEMBACA KEDUA SHEET SEKALIGUS ATAU SHEET TUNGGAL)
+      const handleUploadUnifiedMasterSpreadsheet = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+
+            let importedStudentsCount = 0;
+            let importedIndicatorsCount = 0;
+            let updatedTeachersCount = 0;
+
+            workbook.SheetNames.forEach((sName) => {
+              const ws = workbook.Sheets[sName];
+              const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+              if (!rows || rows.length === 0) return;
+
+              // Deteksi tipe sheet berdasarkan header 5 baris pertama
+              let sheetType = null;
+              let headerRowIdx = 0;
+              let cols = {};
+
+              for (let r = 0; r < Math.min(5, rows.length); r++) {
+                const rowUpper = rows[r].map((c) => String(c).toUpperCase().trim());
+                const idxPoin = rowUpper.findIndex(
+                  (c) => c.includes('POIN') || c.includes('INDIKATOR') || c.includes('CAPAIAN') || c.includes('TUJUAN')
+                );
+                const idxMapel = rowUpper.findIndex((c) => c.includes('MAPEL') || c.includes('PELAJARAN') || c.includes('SUBJECT'));
+                const idxGuru = rowUpper.findIndex((c) => c.includes('GURU') || c.includes('TEACHER') || c.includes('PENGAMPU'));
+                const idxDomain = rowUpper.findIndex((c) => c.includes('ELEMEN') || c.includes('DOMAIN') || c.includes('MATERI'));
+
+                const idxNisn = rowUpper.findIndex((c) => c.includes('NISN') || c.includes('NIS'));
+                const idxNama = rowUpper.findIndex((c) => c.includes('NAMA'));
+                const idxJk = rowUpper.findIndex((c) => c.includes('KELAMIN') || c === 'L/P' || c === 'JK');
+
+                if (idxPoin !== -1 || idxMapel !== -1 || idxGuru !== -1) {
+                  sheetType = 'indicators';
+                  headerRowIdx = r;
+                  cols = { idxMapel, idxGuru, idxDomain, idxPoin };
+                  break;
+                }
+                if (idxNisn !== -1 || idxNama !== -1) {
+                  sheetType = 'students';
+                  headerRowIdx = r;
+                  cols = { idxNisn, idxNama, idxJk };
+                  break;
+                }
+              }
+
+              // Proses Sheet Siswa
+              if (sheetType === 'students') {
+                const parsedStudents = [];
+                for (let r = headerRowIdx + 1; r < rows.length; r++) {
+                  const row = rows[r];
+                  const rawName = cols.idxNama !== -1 ? String(row[cols.idxNama] || '').trim() : '';
+                  if (!rawName || rawName.toUpperCase() === 'NAMA LENGKAP') continue;
+                  const rawNisn = cols.idxNisn !== -1 ? String(row[cols.idxNisn] || '').trim() : '-';
+                  const rawJk = cols.idxJk !== -1 ? String(row[cols.idxJk] || '').toUpperCase().trim() : 'L';
+                  const gender = rawJk.startsWith('P') || rawJk === 'PEREMPUAN' || rawJk === 'F' ? 'P' : 'L';
+
+                  parsedStudents.push({
+                    id: `s_${Date.now()}_${r}`,
+                    nisn: rawNisn || '-',
+                    name: rawName,
+                    gender
+                  });
+                }
+
+                if (parsedStudents.length > 0) {
+                  importedStudentsCount = parsedStudents.length;
+                  if (masterImportMode === 'replace') {
+                    setStudents(parsedStudents);
+                    setSelectedStudentId(parsedStudents[0].id);
+                  } else {
+                    setStudents((prev) => {
+                      const updated = [...prev];
+                      parsedStudents.forEach((inc) => {
+                        const idx = updated.findIndex((s) => normalizeText(s.name) === normalizeText(inc.name));
+                        if (idx !== -1) {
+                          updated[idx] = { ...updated[idx], nisn: inc.nisn !== '-' ? inc.nisn : updated[idx].nisn, gender: inc.gender };
+                        } else {
+                          updated.push(inc);
+                        }
+                      });
+                      return updated;
+                    });
+                  }
+                }
+              }
+
+              // Proses Sheet Mapel, Guru & Poin Rapor
+              if (sheetType === 'indicators') {
+                const groupedIndicators = {};
+                const teacherUpdates = {};
+
+                for (let r = headerRowIdx + 1; r < rows.length; r++) {
+                  const row = rows[r];
+                  const rawMapel = cols.idxMapel !== -1 ? String(row[cols.idxMapel] || '').trim() : '';
+                  const rawGuru = cols.idxGuru !== -1 ? String(row[cols.idxGuru] || '').trim() : '';
+                  const rawDomain = cols.idxDomain !== -1 ? String(row[cols.idxDomain] || '').trim() || 'Umum' : 'Umum';
+                  const rawText = cols.idxPoin !== -1 ? String(row[cols.idxPoin] || '').trim() : '';
+
+                  if (!rawMapel && !rawGuru && !rawText) continue;
+
+                  let targetSubjId = selectedSubjectId;
+                  if (rawMapel) {
+                    const normM = normalizeText(rawMapel);
+                    const foundSubj = subjects.find(
+                      (s) => normalizeText(s.name).includes(normM) || normM.includes(normalizeText(s.name))
+                    );
+                    if (foundSubj) targetSubjId = foundSubj.id;
+                  }
+
+                  if (rawGuru) {
+                    teacherUpdates[targetSubjId] = rawGuru;
+                  }
+                  if (rawText) {
+                    if (!groupedIndicators[targetSubjId]) groupedIndicators[targetSubjId] = [];
+                    groupedIndicators[targetSubjId].push({
+                      id: `${targetSubjId}_${Date.now()}_${r}`,
+                      domain: rawDomain,
+                      text: rawText
+                    });
+                    importedIndicatorsCount += 1;
+                  }
+                }
+
+                updatedTeachersCount = Object.keys(teacherUpdates).length;
+
+                if (importedIndicatorsCount > 0 || updatedTeachersCount > 0) {
+                  setSubjects((prev) =>
+                    prev.map((subj) => {
+                      const incomingInds = groupedIndicators[subj.id];
+                      const newTeacher = teacherUpdates[subj.id];
+                      if (!incomingInds && !newTeacher) return subj;
+                      return {
+                        ...subj,
+                        teacher: newTeacher || subj.teacher,
+                        indicators: incomingInds
+                          ? masterImportMode === 'replace'
+                            ? incomingInds
+                            : [...subj.indicators, ...incomingInds]
+                          : subj.indicators
+                      };
+                    })
+                  );
+                }
+              }
+            });
+
+            if (importedStudentsCount === 0 && importedIndicatorsCount === 0 && updatedTeachersCount === 0) {
+              alert('Tidak ditemukan data siswa maupun data mapel/poin rapor yang valid di dalam file.');
+              return;
+            }
+
+            alert(
+              `Impor Master Terpadu Berhasil!\n• ${importedStudentsCount} Data Siswa & NISN\n• ${updatedTeachersCount} Guru Pengampu diperbarui\n• ${importedIndicatorsCount} Poin Rapor dimuat`
+            );
+          } catch (err) {
+            alert('Gagal membaca file Master Terpadu. Pastikan formatnya .xlsx atau .xls.');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      const handleImportFromExistingRapor = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+
+            let extractedStudentName = '';
+            let extractedNisn = '';
+            let extractedClass = '';
+            let extractedSemester = '';
+            let extractedYear = '';
+
+            const ws1 = workbook.Sheets['1'] || workbook.Sheets[workbook.SheetNames[0]];
+            if (ws1) {
+              const rows1 = XLSX.utils.sheet_to_json(ws1, { header: 1, defval: '' });
+              if (rows1[1]) {
+                extractedStudentName = String(rows1[1][4] || '').trim();
+                extractedClass = String(rows1[1][12] || '').trim();
+              }
+              if (rows1[2]) {
+                extractedSemester = String(rows1[2][12] || '').trim();
+              }
+              if (rows1[3]) {
+                extractedNisn = String(rows1[3][4] || '').trim();
+                extractedYear = String(rows1[3][12] || '').trim();
+              }
+            }
+
+            const extractedSubjectsMap = {};
+
+            ['1', '2', '3', '4'].forEach((sName) => {
+              const ws = workbook.Sheets[sName];
+              if (!ws) return;
+              const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+              const sheetNum = Number(sName);
+
+              let currentBlock = null;
+              let currentDomain = 'Umum';
+
+              for (let r = 0; r < rows.length; r++) {
+                const row = rows[r];
+                const colB = String(row[1] || '').trim();
+                const colD = String(row[3] || '').trim();
+                const colA = String(row[0] || '').trim();
+
+                if ((colB === 'Pelajaran' || colB === 'Subject') && colD) {
+                  const nextRow = rows[r + 1] || [];
+                  const teacherName = String(nextRow[3] || '').trim();
+                  const normTitle = normalizeText(colD);
+
+                  let existingSubj = subjects.find(
+                    (s) => normalizeText(s.name).includes(normTitle) || normTitle.includes(normalizeText(s.name))
+                  );
+                  const subjKey = existingSubj ? existingSubj.id : `subj_${sheetNum}_${normTitle.slice(0, 12)}`;
+
+                  if (!extractedSubjectsMap[subjKey]) {
+                    extractedSubjectsMap[subjKey] = {
+                      id: subjKey,
+                      sheet: sheetNum,
+                      name: colD,
+                      teacher: teacherName || existingSubj?.teacher || '',
+                      kkm: existingSubj?.kkm || 75,
+                      hasAsas: existingSubj ? existingSubj.hasAsas : true,
+                      isEnglish: colB === 'Subject',
+                      indicators: []
+                    };
+                  } else if (teacherName) {
+                    extractedSubjectsMap[subjKey].teacher = teacherName;
+                  }
+
+                  currentBlock = extractedSubjectsMap[subjKey];
+                  currentDomain = 'Umum';
+                  r += 1;
+                  continue;
+                }
+
+                if (!currentBlock) continue;
+
+                if (colA !== '●' && colB && !['Nama Siswa', 'NISN', 'Pelajaran', 'Subject', 'Guru', 'Teacher'].includes(colB)) {
+                  currentDomain = colB;
+                  continue;
+                }
+
+                if (colA === '●' && colB) {
+                  currentBlock.indicators.push({
+                    id: `${currentBlock.id}_${currentBlock.indicators.length + 1}`,
+                    domain: currentDomain,
+                    text: colB
+                  });
+                }
+              }
+            });
+
+            const ws6 = workbook.Sheets['6'];
+            let extractedHomeroom = '';
+            let extractedHomeroomNuptk = '';
+            let extractedPrincipal = '';
+            let extractedPrincipalNuptk = '';
+            let extractedReportDate = '';
+
+            if (ws6) {
+              const rows6 = XLSX.utils.sheet_to_json(ws6, { header: 1, defval: '' });
+              for (let r = 30; r < rows6.length; r++) {
+                const row = rows6[r];
+                if (!row) continue;
+                const colA = String(row[0] || '').trim();
+                const colE = String(row[4] || '').trim();
+                const colJ = String(row[9] || '').trim();
+                if (colA.includes(',')) extractedReportDate = colA;
+                if (colE && !colE.includes('Wali') && !colE.includes('NUPTK')) extractedHomeroom = colE;
+                if (colE.includes('NUPTK')) extractedHomeroomNuptk = colE.replace(/NUPTK\s*:\s*/i, '').trim();
+                if (colJ && !colJ.includes('Kepala') && !colJ.includes('NUPTK')) extractedPrincipal = colJ;
+                if (colJ.includes('NUPTK')) extractedPrincipalNuptk = colJ.replace(/NUPTK\s*:\s*/i, '').trim();
+              }
+            }
+
+            const newSubjectsList = Object.values(extractedSubjectsMap);
+            if (newSubjectsList.length > 0) {
+              setSubjects(newSubjectsList);
+              setSelectedSubjectId(newSubjectsList[0].id);
+            }
+
+            if (extractedStudentName) {
+              const normStu = normalizeText(extractedStudentName);
+              const exists = students.find((s) => normalizeText(s.name) === normStu);
+              if (!exists) {
+                const addedStu = {
+                  id: `s_${Date.now()}`,
+                  nisn: extractedNisn || '-',
+                  name: extractedStudentName,
+                  gender: 'L'
+                };
+                setStudents((prev) => [...prev, addedStu]);
+                setSelectedStudentId(addedStu.id);
+              } else if (extractedNisn && extractedNisn !== '-') {
+                setStudents((prev) =>
+                  prev.map((s) => (s.id === exists.id ? { ...s, nisn: extractedNisn } : s))
+                );
+              }
+            }
+
+            setPeriod((prev) => ({
+              ...prev,
+              className: extractedClass || prev.className,
+              semester: extractedSemester || prev.semester,
+              academicYear: extractedYear || prev.academicYear,
+              homeroomTeacher: extractedHomeroom || prev.homeroomTeacher,
+              homeroomNuptk: extractedHomeroomNuptk || prev.homeroomNuptk,
+              principal: extractedPrincipal || prev.principal,
+              principalNuptk: extractedPrincipalNuptk || prev.principalNuptk,
+              reportDate: extractedReportDate || prev.reportDate
+            }));
+
+            alert(
+              `Struktur rapor berhasil diimpor!\n• ${newSubjectsList.length} Mata Pelajaran & Nama Guru\n• Identitas Kelas ${extractedClass || period.className}${extractedStudentName ? `\n• Siswa: ${extractedStudentName} (NISN: ${extractedNisn})` : ''}`
+            );
+          } catch (err) {
+            alert('Gagal membaca struktur file rapor Excel.');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      const handleAddStudent = (e) => {
+        e.preventDefault();
+        if (!newStuName.trim()) return;
+        const newStu = {
+          id: `s_${Date.now()}`,
+          nisn: newStuNisn.trim() || '-',
+          name: newStuName.trim(),
+          gender: newStuGender
+        };
+        setStudents((prev) => [...prev, newStu]);
+        setSelectedStudentId(newStu.id);
+        setNewStuName('');
+        setNewStuNisn('');
+      };
+
+      const handleDeleteStudent = (stuId) => {
+        if (students.length <= 1) {
+          alert('Minimal harus ada 1 siswa dalam daftar.');
+          return;
+        }
+        if (!window.confirm('Hapus nama siswa ini dari daftar?')) return;
+        const filtered = students.filter((s) => s.id !== stuId);
+        setStudents(filtered);
+        if (selectedStudentId === stuId) setSelectedStudentId(filtered[0].id);
+      };
+
+      const handleExportSingleRapor = async (student) => {
+        try {
+          setIsExporting(true);
+          const buffer = await buildFormattedRaporWorkbook(
+            student,
+            period,
+            subjects,
+            grades,
+            asasScores,
+            behaviorIndicators,
+            behaviorLogs,
+            behaviorComments,
+            subjectNarratives
+          );
+          const blob = new Blob([buffer], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Rapor_${student.name.replace(/\s+/g, '_')}_${period.className.replace(/\s+/g, '_')}.xlsx`;
+          a.click();
+          URL.revokeObjectURL(url);
+        } catch (err) {
+          console.error(err);
+          alert('Terjadi kesalahan saat membuat file Excel rapor.');
+        } finally {
+          setIsExporting(false);
+        }
+      };
+
+      const handleExportAllRaporZip = async () => {
+        try {
+          setIsExporting(true);
+          const zip = new JSZip();
+          for (let i = 0; i < students.length; i++) {
+            const stu = students[i];
+            const buffer = await buildFormattedRaporWorkbook(
+              stu,
+              period,
+              subjects,
+              grades,
+              asasScores,
+              behaviorIndicators,
+              behaviorLogs,
+              behaviorComments,
+              subjectNarratives
+            );
+            const fileName = `${String(i + 1).padStart(2, '0')}_Rapor_${stu.name.replace(/\s+/g, '_')}_${period.className.replace(/\s+/g, '_')}.xlsx`;
+            zip.file(fileName, buffer);
+          }
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          const url = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Rapor_Kelas_${period.className.replace(/\s+/g, '_')}_Semester_${period.semester.replace(/[^0-9A-Za-z]/g, '')}.zip`;
+          a.click();
+          URL.revokeObjectURL(url);
+        } catch (err) {
+          console.error(err);
+          alert('Terjadi kesalahan saat membuat arsip ZIP rapor seluruh siswa.');
+        } finally {
+          setIsExporting(false);
+        }
+      };
+
+      return (
+        <div className="min-h-screen">
+          <header className="bg-emerald-800 text-white shadow-md">
+            <div className="max-w-7xl mx-auto px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <h1 className="text-xl font-bold tracking-tight">Sistem Olah Nilai & Analisis Rapor Guru</h1>
+                  <span className="text-[11px] bg-emerald-950/80 text-emerald-200 px-2.5 py-0.5 rounded-full border border-emerald-600">
+                    ✓ Autosave Aktif ({lastSavedTime})
+                  </span>
+                </div>
+                <p className="text-xs text-emerald-200 mt-0.5">
+                  Kelas {period.className} • Semester {period.semester} • TA {period.academicYear} • {students.length} Siswa
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 bg-emerald-900/70 p-2 rounded-lg border border-emerald-700">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-emerald-200 font-semibold">Siswa:</span>
+                    <select
+                      value={selectedStudentId}
+                      onChange={(e) => setSelectedStudentId(e.target.value)}
+                      className="bg-white text-slate-800 text-xs font-semibold rounded px-2.5 py-1.5 max-w-[210px]"
+                    >
+                      {students.map((s, i) => (
+                        <option key={s.id} value={s.id}>{i + 1}. {s.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {['nilai', 'soal', 'master', 'narasi'].includes(activeTab) && (
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-emerald-200 font-semibold">Mapel:</span>
+                      <select
+                        value={selectedSubjectId}
+                        onChange={(e) => setSelectedSubjectId(e.target.value)}
+                        className="bg-white text-slate-800 text-xs font-semibold rounded px-2.5 py-1.5 max-w-[210px]"
+                      >
+                        {subjects.map((subj) => (
+                          <option key={subj.id} value={subj.id}>[Sheet {subj.sheet}] {subj.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={handleExportBackupJson}
+                    title="Simpan cadangan seluruh data rapor ke file .json"
+                    className="bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium px-2.5 py-2 rounded-lg border border-emerald-500"
+                  >
+                    Simpan Backup
+                  </button>
+                  <input type="file" accept=".json" ref={backupFileInputRef} onChange={handleImportBackupJson} className="hidden" />
+                  <button
+                    onClick={() => backupFileInputRef.current?.click()}
+                    title="Pulihkan data dari file backup .json"
+                    className="bg-emerald-950/60 hover:bg-emerald-900 text-emerald-100 text-xs font-medium px-2.5 py-2 rounded-lg border border-emerald-700"
+                  >
+                    Muat Backup
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <nav className="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1 border-t border-emerald-700/70 pt-2">
+              {[
+                { id: 'nilai', label: '1. Input Nilai & Catatan Harian' },
+                { id: 'soal', label: '2. Analisis Butir Soal' },
+                { id: 'perilaku', label: '3. Rapor Perilaku & Narasi' },
+                { id: 'narasi', label: '4. Narasi Akademik' },
+                { id: 'master', label: '5. Master Siswa, Guru & Poin Rapor' },
+                { id: 'export', label: '6. Ekspor Format Rapor Excel' }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-2.5 text-sm font-medium rounded-t-lg whitespace-nowrap transition ${
+                    activeTab === tab.id ? 'bg-slate-50 text-emerald-900 shadow-sm font-bold' : 'text-emerald-100 hover:bg-emerald-700/60'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+          </header>
+
+          <main className="max-w-7xl mx-auto px-4 py-6">
+            {activeTab === 'nilai' && currentSubject && currentStudent && (
+              <div className="space-y-6">
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded">
+                      Sheet {currentSubject.sheet} • NISN: {currentStudent.nisn}
+                    </span>
+                    <h2 className="text-lg font-bold text-slate-900 mt-2">{currentSubject.name}</h2>
+                    <p className="text-sm text-slate-500">Guru Pengampu: {currentSubject.teacher}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="bg-slate-50 px-4 py-2.5 rounded-lg border border-slate-200 text-center">
+                      <div className="text-xs text-slate-500">Rata-rata Indikator</div>
+                      <div className="text-xl font-bold text-slate-800">{subjectSummary.avg}</div>
+                    </div>
+
+                    {currentSubject.hasAsas && (
+                      <div className="bg-amber-50 px-4 py-2 rounded-lg border border-amber-200">
+                        <label className="block text-xs font-medium text-amber-800 mb-1">Nilai ASAS (30%)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={asasScores[currentStudent.id]?.[currentSubject.id] ?? ''}
+                          onChange={(e) => handleAsasChange(currentStudent.id, currentSubject.id, e.target.value)}
+                          placeholder="0-100"
+                          className="w-24 bg-white border border-amber-300 rounded px-2 py-1 text-center font-bold text-slate-800"
+                        />
+                      </div>
+                    )}
+
+                    <div className="bg-emerald-50 px-5 py-2.5 rounded-lg border border-emerald-200 text-center">
+                      <div className="text-xs font-medium text-emerald-700">
+                        Nilai Akhir {currentSubject.hasAsas ? '(70% + 30%)' : '(100%)'}
+                      </div>
+                      <div className="text-2xl font-extrabold text-emerald-800">{subjectSummary.final}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-100 border-b border-slate-200 text-xs uppercase text-slate-600">
+                          <th className="py-3 px-4 w-44">Elemen / Domain</th>
+                          <th className="py-3 px-4">Poin Rapor (Indikator Capaian)</th>
+                          <th className="py-3 px-4 w-28 text-center">Nilai (0-100)</th>
+                          <th className="py-3 px-4 w-28 text-center">Kategori & Level</th>
+                          <th className="py-3 px-4 w-80">Catatan Harian (Bahan Narasi)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 text-sm">
+                        {currentSubject.indicators.map((ind) => {
+                          const entry = grades[currentStudent.id]?.[ind.id] || { score: '', note: '' };
+                          const pred = getPredicate(entry.score, currentSubject.kkm);
+                          const subBand = getSubBand(entry.score);
+                          return (
+                            <tr key={ind.id} className="hover:bg-slate-50/80">
+                              <td className="py-3 px-4 font-semibold text-slate-700 align-top">{ind.domain}</td>
+                              <td className="py-3 px-4 text-slate-700 align-top">
+                                <span className="text-emerald-600 mr-1.5">●</span>{ind.text}
+                              </td>
+                              <td className="py-3 px-4 align-top text-center">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  value={entry.score}
+                                  onChange={(e) => handleGradeChange(currentStudent.id, ind.id, 'score', e.target.value)}
+                                  placeholder="-"
+                                  className="w-20 border border-slate-300 rounded-md px-2 py-1.5 text-center font-semibold"
+                                />
+                              </td>
+                              <td className="py-3 px-4 align-top text-center">
+                                <span
+                                  className={`inline-block px-2 py-1 rounded font-bold text-xs ${
+                                    pred === 'M'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : pred === 'C'
+                                      ? 'bg-blue-100 text-blue-800'
+                                      : pred === 'D'
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : 'bg-slate-100 text-slate-400'
+                                  }`}
+                                >
+                                  {pred} {subBand ? `(${subBand})` : ''}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 align-top">
+                                <input
+                                  type="text"
+                                  value={entry.note}
+                                  onChange={(e) => handleGradeChange(currentStudent.id, ind.id, 'note', e.target.value)}
+                                  placeholder="Misal: Sangat aktif & antusias saat praktik..."
+                                  className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-xs"
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'soal' && currentSubject && (
+              <div className="space-y-6">
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-indigo-200 space-y-4">
+                  <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded">
+                        Alur Sekali Koreksi • Terhubung ke Tab Input Nilai & Narasi
+                      </span>
+                      <h2 className="text-lg font-bold text-slate-900 mt-1">Analisis Butir Soal & Template Excel — {currentSubject.name}</h2>
+                      <p className="text-xs sm:text-sm text-slate-500">
+                        Atur jumlah & bobot soal di bawah, unduh template Excel (sudah memuat daftar siswa & catatan harian), lalu unggah kembali hasilnya.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={handleDownloadItemAnalysisTemplate}
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold shadow-sm"
+                      >
+                        ↓ Unduh Template Analisis Soal (.xlsx)
+                      </button>
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls"
+                        ref={itemAnalysisFileInputRef}
+                        onChange={handleUploadItemAnalysisExcel}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => itemAnalysisFileInputRef.current?.click()}
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold shadow-sm"
+                      >
+                        ↑ Unggah Hasil Analisis Soal (.xlsx)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={handleSetBulkQuestions}
+                        className="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-medium"
+                      >
+                        ⚙ Set Jumlah Soal ({currentAnalysis.questions.length} Soal)
+                      </button>
+                      <button
+                        onClick={addQuestionToAnalysis}
+                        className="bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-lg text-xs font-medium"
+                      >
+                        + Tambah 1 Nomor Soal
+                      </button>
+                    </div>
+                    <button
+                      onClick={syncAnalysisToGrades}
+                      className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-lg text-xs font-semibold"
+                    >
+                      ✓ Sinkronkan Manual Skor ke Nilai Indikator
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                  <div className="px-5 py-3 bg-slate-100 border-b border-slate-200 font-semibold text-sm text-slate-700">
+                    A. Pemetaan Butir Soal & Hasil Analisis Tingkat Kesukaran
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                          <th className="py-2.5 px-4 w-20">No. Soal</th>
+                          <th className="py-2.5 px-4">Terhubung ke Poin Rapor (Indikator)</th>
+                          <th className="py-2.5 px-4 w-28 text-center">Skor Maks</th>
+                          <th className="py-2.5 px-4 w-32 text-center">Indeks (P)</th>
+                          <th className="py-2.5 px-4 w-48">Kategori Kesukaran</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {questionStats.map((q, idx) => (
+                          <tr key={q.no}>
+                            <td className="py-2.5 px-4 font-bold text-slate-700">Soal #{q.no}</td>
+                            <td className="py-2.5 px-4">
+                              <select
+                                value={q.indicatorId}
+                                onChange={(e) => handleQuestionMetaChange(idx, 'indicatorId', e.target.value)}
+                                className="w-full border border-slate-300 rounded px-2.5 py-1.5 text-xs bg-white"
+                              >
+                                {currentSubject.indicators.map((ind) => (
+                                  <option key={ind.id} value={ind.id}>[{ind.domain}] {ind.text}</option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="py-2.5 px-4 text-center">
+                              <input
+                                type="number"
+                                min="1"
+                                value={q.maxScore}
+                                onChange={(e) => handleQuestionMetaChange(idx, 'maxScore', e.target.value)}
+                                className="w-16 border border-slate-300 rounded px-2 py-1 text-center"
+                              />
+                            </td>
+                            <td className="py-2.5 px-4 text-center font-mono font-semibold">{q.difficultyIndex}</td>
+                            <td className="py-2.5 px-4">
+                              <span
+                                className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+                                  q.category.includes('Sukar')
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : q.category === 'Sedang'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : q.category === 'Mudah'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                {q.category}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                  <div className="px-5 py-3 bg-slate-100 border-b border-slate-200 font-semibold text-sm text-slate-700">
+                    B. Input Perolehan Skor Siswa per Nomor Soal
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+                          <th className="py-2.5 px-4">Nama Siswa</th>
+                          {currentAnalysis.questions.map((q) => (
+                            <th key={q.no} className="py-2.5 px-2 text-center">
+                              #{q.no} <span className="text-[10px] text-slate-400">/{q.maxScore}</span>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {students.map((stu) => (
+                          <tr key={stu.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-4 font-medium text-slate-800">{stu.name}</td>
+                            {currentAnalysis.questions.map((q) => (
+                              <td key={q.no} className="py-2 px-2 text-center">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={q.maxScore}
+                                  value={currentAnalysis.studentScores[stu.id]?.[q.no] ?? ''}
+                                  onChange={(e) => handleStudentQuestionScore(stu.id, q.no, q.maxScore, e.target.value)}
+                                  className="w-14 border border-slate-300 rounded px-1.5 py-1 text-center text-xs font-semibold"
+                                />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'perilaku' && currentStudent && (
+              <div className="space-y-6">
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-emerald-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded">
+                      Otomatisasi Form Responses 1 → Analisis & Narasi Menyeluruh
+                    </span>
+                    <h2 className="text-base font-bold text-slate-900 mt-1.5">
+                      Impor Hasil Pengisian Rapor Perilaku & Analisis Capaian Target Sekolah
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Unggah file hasil Google Form (baik rekap matriks <strong>Sheet1</strong> maupun <strong>Form Responses 1</strong>). Sistem menghitung <strong>Modus (aturan MIN saat seri)</strong> dari seluruh 60 target perilaku sekolah (Sheet 5 & 6) lalu menyusun <strong>1 narasi eksposisi menyeluruh</strong>.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={behaviorImportMode}
+                      onChange={(e) => setBehaviorImportMode(e.target.value)}
+                      className="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white font-medium"
+                    >
+                      <option value="replace">Mode: Timpa Data Lama</option>
+                      <option value="append">Mode: Gabungkan Observasi</option>
+                    </select>
+
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      ref={behaviorFileInputRef}
+                      onChange={handleUploadBehaviorFormResponses}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => behaviorFileInputRef.current?.click()}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm"
+                    >
+                      ↑ Unggah Form Responses Perilaku
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-7 space-y-4">
+                    {[5, 6].map((sheetNum) => (
+                      <div key={sheetNum} className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div className="bg-emerald-800 text-white px-4 py-2.5 font-semibold text-sm flex justify-between">
+                          <span>Target Rapor Perilaku — Bagian {sheetNum === 5 ? '1 (Sheet 5)' : '2 (Sheet 6)'} ({currentStudent.name})</span>
+                          <span className="text-xs text-emerald-200">4(A) • 3(B) • 2(C) • 1(D)</span>
+                        </div>
+                        <div className="divide-y divide-slate-200 max-h-[500px] overflow-y-auto">
+                          {behaviorIndicators
+                            .filter((b) => b.sheet === sheetNum)
+                            .map((b) => {
+                              const logs = behaviorLogs[currentStudent.id]?.[b.id] || [];
+                              const modeVal = calculateMode(logs);
+                              const letter = scoreToGradeLetter(modeVal);
+                              return (
+                                <div key={b.id} className="p-3.5 hover:bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                  <div className="flex-1">
+                                    <span className="text-[11px] font-bold uppercase text-emerald-700">{b.category}</span>
+                                    <p className="text-xs text-slate-800 font-medium mt-0.5">{b.text}</p>
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                      {logs.length === 0 ? (
+                                        <span className="text-[11px] text-slate-400">Belum ada data observasi</span>
+                                      ) : (
+                                        logs.map((entry, i) => {
+                                          const sc = typeof entry === 'object' ? entry.score : entry;
+                                          const role = typeof entry === 'object' ? entry.role : 'Guru';
+                                          return (
+                                            <span
+                                              key={i}
+                                              className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                                                role === 'Orang tua'
+                                                  ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                                  : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                              }`}
+                                            >
+                                              {scoreToGradeLetter(sc)} ({role === 'Orang tua' ? 'Ortu' : 'Guru'})
+                                            </span>
+                                          );
+                                        })
+                                      )}
+                                      {logs.length > 0 && (
+                                        <button
+                                          onClick={() => resetBehaviorObservation(currentStudent.id, b.id)}
+                                          className="text-[11px] text-rose-600 hover:underline ml-1"
+                                        >
+                                          Reset
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1">
+                                    {[4, 3, 2, 1].map((val) => (
+                                      <button
+                                        key={val}
+                                        onClick={() => addBehaviorObservation(currentStudent.id, b.id, val)}
+                                        className="px-2 py-1 text-xs font-semibold rounded border border-slate-300 hover:bg-emerald-600 hover:text-white transition"
+                                      >
+                                        +{scoreToGradeLetter(val)}
+                                      </button>
+                                    ))}
+                                    <div className="ml-1.5 w-14 text-center bg-slate-100 rounded py-1 border border-slate-200">
+                                      <div className="text-[10px] text-slate-500">Modus</div>
+                                      <div className="text-xs font-extrabold text-emerald-800">
+                                        {letter} {modeVal ? `(${modeVal})` : ''}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="lg:col-span-5 space-y-5">
+                    <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 sticky top-4 space-y-5">
+                      <div className="border-b border-slate-200 pb-3 flex justify-between items-center">
+                        <div>
+                          <div className="text-emerald-800 font-bold text-base">Analisis Rapor Perilaku Menyeluruh</div>
+                          <div className="text-xs text-slate-500">{currentStudent.name} • {behaviorAnalysisPreview.totalAssessed} / {behaviorAnalysisPreview.totalTargets} Target Terukur</div>
+                        </div>
+                        <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded">
+                          {behaviorAnalysisPreview.totalEntries}x Pengisian
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                          <div className="text-[11px] font-bold text-amber-800 uppercase">Rata-rata Penilaian Guru</div>
+                          <div className="text-xl font-extrabold text-amber-900 mt-0.5">
+                            {behaviorAnalysisPreview.guruAvg} <span className="text-xs font-normal">/ 4.00</span>
+                          </div>
+                        </div>
+                        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3">
+                          <div className="text-[11px] font-bold text-indigo-800 uppercase">Rata-rata Orang Tua</div>
+                          <div className="text-xl font-extrabold text-indigo-900 mt-0.5">
+                            {behaviorAnalysisPreview.ortuAvg} <span className="text-xs font-normal">/ 4.00</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* NARASI EKSPOSISI MENYELURUH (GABUNGAN TARGET SEKOLAH) */}
+                      <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-3">
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase text-emerald-900">
+                              Narasi Eksposisi Pencapaian Rapor Perilaku (Menyeluruh)
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleGenerateWholeBehaviorExposition(currentStudent)}
+                              className="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm"
+                            >
+                              ✨ Generate Narasi ({currentStudent.name})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleGenerateAllStudentsBehaviorExposition}
+                              className="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm"
+                            >
+                              ✨ Generate Semua Siswa
+                            </button>
+                          </div>
+                        </div>
+
+                        <textarea
+                          rows={8}
+                          value={behaviorComments[currentStudent.id]?.whole || ''}
+                          onChange={(e) =>
+                            setBehaviorComments((prev) => ({
+                              ...prev,
+                              [currentStudent.id]: { ...(prev[currentStudent.id] || {}), whole: e.target.value }
+                            }))
+                          }
+                          placeholder={`Klik "Generate Narasi" untuk menyusun narasi eksposisi menyeluruh berdasarkan capaian 60 target perilaku sekolah Ananda ${currentStudent.name}...`}
+                          className="w-full border border-emerald-300 rounded-lg p-3 text-xs leading-relaxed bg-white text-slate-800"
+                        />
+                        <p className="text-[11px] text-slate-500">
+                          Narasi ini otomatis merangkum keseluruhan 10 dimensi karakter target sekolah (tidak terpisah per halaman) dan akan langsung diisikan ke format ekspor Rapor Perilaku.
+                        </p>
+                      </div>
+
+                      <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                        <h3 className="text-xs font-bold uppercase text-slate-500">Profil 10 Dimensi Target Sekolah</h3>
+                        {behaviorAnalysisPreview.byCategory.map((cat) => (
+                          <div key={cat.category} className="space-y-1">
+                            <div className="flex justify-between text-xs font-medium">
+                              <span>{cat.category}</span>
+                              <span className="font-bold text-slate-700">{cat.avgScore} / 4.00</span>
+                            </div>
+                            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                              <div className="bg-emerald-600 h-full rounded-full transition-all" style={{ width: `${cat.percentage}%` }} />
+                            </div>
+                            <div className="flex gap-3 text-[10px] text-slate-500">
+                              <span className="text-emerald-700 font-semibold">A: {cat.dist.A}</span>
+                              <span>B: {cat.dist.B}</span>
+                              <span className="text-amber-700 font-semibold">C: {cat.dist.C}</span>
+                              <span className="text-rose-700 font-semibold">D: {cat.dist.D}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-200">
+                        <h3 className="text-xs font-bold uppercase text-rose-700">
+                          Target Perlu Penguatan (Modus C atau D) — {behaviorAnalysisPreview.needsAttention.length} Poin
+                        </h3>
+                        {behaviorAnalysisPreview.needsAttention.length === 0 ? (
+                          <p className="text-xs text-slate-500 mt-1.5 bg-slate-50 p-2 rounded-lg">
+                            Seluruh indikator yang dinilai telah mencapai target minimal (A atau B).
+                          </p>
+                        ) : (
+                          <ul className="mt-1.5 space-y-1 max-h-32 overflow-y-auto">
+                            {behaviorAnalysisPreview.needsAttention.map((item) => (
+                              <li key={item.id} className="text-xs bg-rose-50 text-rose-900 p-2 rounded border border-rose-200">
+                                <span className="font-bold">[{item.letter} - {item.category}]</span> {item.text}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'narasi' && currentStudent && currentSubject && (
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-5">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded">
+                      Generator Narasi Akademik (7 Sub-Range: M3, M2, M1, C3, C2, C1, D)
+                    </span>
+                    <h3 className="text-base font-bold text-slate-900 mt-1">
+                      Gabungkan Narasi Nilai + Catatan Harian Guru — {currentSubject.name}
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Otomatis menyusun deskripsi diawali <strong>"Alhamdulillah, {currentStudent.name} ..."</strong> berdasarkan rentang nilai tiap indikator serta menambahkan catatan harian guru dari Tab 1.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleGenerateSingleNarrative}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm whitespace-nowrap"
+                    >
+                      ✨ Generate Narasi ({currentStudent.name})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGenerateAllStudentsNarrative}
+                      className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm whitespace-nowrap"
+                    >
+                      ✨ Generate Semua Siswa (Mapel Ini)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {currentSubject.isEnglish ? 'Achievements (Capaian)' : 'Capaian'}
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={subjectNarratives[currentStudent.id]?.[currentSubject.id]?.capaian || ''}
+                      onChange={(e) =>
+                        setSubjectNarratives((prev) => ({
+                          ...prev,
+                          [currentStudent.id]: {
+                            ...(prev[currentStudent.id] || {}),
+                            [currentSubject.id]: {
+                              ...(prev[currentStudent.id]?.[currentSubject.id] || {}),
+                              capaian: e.target.value
+                            }
+                          }
+                        }))
+                      }
+                      placeholder={`Alhamdulillah, ${currentStudent.name} ...`}
+                      className="w-full border border-slate-300 rounded-lg p-3 text-sm leading-relaxed"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {currentSubject.isEnglish ? 'Recommendations (Rekomendasi)' : 'Rekomendasi'}
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={subjectNarratives[currentStudent.id]?.[currentSubject.id]?.rekomendasi || ''}
+                      onChange={(e) =>
+                        setSubjectNarratives((prev) => ({
+                          ...prev,
+                          [currentStudent.id]: {
+                            ...(prev[currentStudent.id] || {}),
+                            [currentSubject.id]: {
+                              ...(prev[currentStudent.id]?.[currentSubject.id] || {}),
+                              rekomendasi: e.target.value
+                            }
+                          }
+                        }))
+                      }
+                      placeholder="Tuliskan atau generate rekomendasi tindak lanjut belajar siswa..."
+                      className="w-full border border-slate-300 rounded-lg p-3 text-sm leading-relaxed"
+                    />
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-lg p-4">
+                  <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">
+                    Rincian Nilai, Sub-Range & Catatan Harian ({currentStudent.name}):
+                  </h4>
+                  <ul className="space-y-1.5 text-xs">
+                    {currentSubject.indicators.map((ind) => {
+                      const entry = grades[currentStudent.id]?.[ind.id] || { score: '-', note: '' };
+                      const pred = getPredicate(entry.score, currentSubject.kkm);
+                      const band = getSubBand(entry.score);
+                      return (
+                        <li key={ind.id} className="p-2.5 bg-slate-50 rounded flex flex-col sm:flex-row sm:justify-between gap-2">
+                          <span>
+                            <strong className="text-emerald-800">[{pred}{band ? ` - ${band}` : ''} | {entry.score !== '' ? entry.score : '-'}]</strong> {ind.text}
+                          </span>
+                          <span className="text-slate-600 italic shrink-0">Catatan: {entry.note || '-'}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'master' && currentSubject && (
+              <div className="space-y-6">
+                {/* KARTU UNIFIED MASTER TEMPLATE (1 FILE EXCEL UNTUK SEMUA) */}
+                <div className="bg-emerald-900 text-white p-5 rounded-xl shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider bg-emerald-700 text-emerald-100 px-2.5 py-0.5 rounded">
+                      Template Master Terpadu (1 File Excel)
+                    </span>
+                    <h2 className="text-base font-bold mt-1.5">
+                      Unduh & Unggah Daftar Siswa + NISN, Mapel, Guru & Poin Rapor dalam 1 File
+                    </h2>
+                    <p className="text-xs text-emerald-100/90 mt-0.5">
+                      File <strong>Template_Master_Rapor_Terpadu.xlsx</strong> berisi 2 sheet sekaligus (Sheet 1: <em>Daftar Siswa</em>, Sheet 2: <em>Mapel, Guru & Poin Rapor</em>). Cukup isi 1 file lalu unggah di sini!
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={downloadUnifiedMasterTemplate}
+                      className="bg-white hover:bg-emerald-50 text-emerald-950 px-3.5 py-2 rounded-lg text-xs font-bold shadow-sm whitespace-nowrap"
+                    >
+                      ↓ Unduh Template Master Terpadu (.xlsx)
+                    </button>
+
+                    <select
+                      value={masterImportMode}
+                      onChange={(e) => setMasterImportMode(e.target.value)}
+                      className="bg-emerald-950 text-white border border-emerald-600 rounded-lg px-2.5 py-2 text-xs font-medium"
+                    >
+                      <option value="replace">Mode: Timpa Data Lama</option>
+                      <option value="append">Mode: Gabungkan / Perbarui</option>
+                    </select>
+
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      ref={unifiedMasterInputRef}
+                      onChange={handleUploadUnifiedMasterSpreadsheet}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => unifiedMasterInputRef.current?.click()}
+                      className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2 rounded-lg text-xs font-extrabold shadow-sm whitespace-nowrap"
+                    >
+                      ↑ Unggah File Master Terpadu
+                    </button>
+                  </div>
+                </div>
+
+                {/* IMPOR DARI FILE RAPOR JADI */}
+                <div className="bg-emerald-50 p-4 rounded-xl border border-emerald-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Atau Tarik Struktur dari File Rapor Jadi (.xlsx)
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Unggah contoh file rapor 6-sheet yang sudah ada untuk menyalin mapel, guru, dan indikatornya otomatis.
+                    </p>
+                  </div>
+                  <div>
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      ref={raporTemplateInputRef}
+                      onChange={handleImportFromExistingRapor}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => raporTemplateInputRef.current?.click()}
+                      className="bg-emerald-800 hover:bg-emerald-900 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm whitespace-nowrap"
+                    >
+                      ↑ Impor Struktur dari File Rapor (.xlsx)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                  <h2 className="text-base font-bold text-slate-900 border-b border-slate-200 pb-2">
+                    Identitas Rapor & Pengesahan (Sheet 1 & Sheet 6)
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Kelas</label>
+                      <input
+                        type="text"
+                        value={period.className}
+                        onChange={(e) => setPeriod({ ...period, className: e.target.value })}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
+                      <input
+                        type="text"
+                        value={period.semester}
+                        onChange={(e) => setPeriod({ ...period, semester: e.target.value })}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Tahun Ajaran</label>
+                      <input
+                        type="text"
+                        value={period.academicYear}
+                        onChange={(e) => setPeriod({ ...period, academicYear: e.target.value })}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Wali Kelas</label>
+                      <input
+                        type="text"
+                        value={period.homeroomTeacher}
+                        onChange={(e) => setPeriod({ ...period, homeroomTeacher: e.target.value })}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">NUPTK Wali Kelas</label>
+                      <input
+                        type="text"
+                        value={period.homeroomNuptk || ''}
+                        onChange={(e) => setPeriod({ ...period, homeroomNuptk: e.target.value })}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Tempat & Tanggal Rapor</label>
+                      <input
+                        type="text"
+                        value={period.reportDate}
+                        onChange={(e) => setPeriod({ ...period, reportDate: e.target.value })}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Kepala Sekolah</label>
+                      <input
+                        type="text"
+                        value={period.principal}
+                        onChange={(e) => setPeriod({ ...period, principal: e.target.value })}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">NUPTK Kepala Sekolah</label>
+                      <input
+                        type="text"
+                        value={period.principalNuptk || ''}
+                        onChange={(e) => setPeriod({ ...period, principalNuptk: e.target.value })}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                  <h2 className="text-base font-bold text-slate-900 border-b border-slate-200 pb-2">
+                    Daftar Siswa & NISN Kelas {period.className}
+                  </h2>
+
+                  <form onSubmit={handleAddStudent} className="flex flex-col sm:flex-row gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <input
+                      type="text"
+                      value={newStuNisn}
+                      onChange={(e) => setNewStuNisn(e.target.value)}
+                      placeholder="NISN"
+                      className="sm:w-40 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={newStuName}
+                      onChange={(e) => setNewStuName(e.target.value)}
+                      placeholder="Nama Lengkap Siswa"
+                      className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    />
+                    <select
+                      value={newStuGender}
+                      onChange={(e) => setNewStuGender(e.target.value)}
+                      className="sm:w-28 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    >
+                      <option value="L">Laki-laki</option>
+                      <option value="P">Perempuan</option>
+                    </select>
+                    <button type="submit" className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                      + Tambah Siswa
+                    </button>
+                  </form>
+
+                  <div className="overflow-x-auto border border-slate-200 rounded-lg max-h-60 overflow-y-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead className="bg-slate-100 text-xs uppercase text-slate-600 sticky top-0">
+                        <tr>
+                          <th className="py-2 px-4 w-12">No</th>
+                          <th className="py-2 px-4 w-40">NISN</th>
+                          <th className="py-2 px-4">Nama Lengkap</th>
+                          <th className="py-2 px-4 w-20 text-center">L/P</th>
+                          <th className="py-2 px-4 w-24 text-center">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {students.map((stu, idx) => (
+                          <tr key={stu.id} className="hover:bg-slate-50">
+                            <td className="py-2 px-4 text-slate-500">{idx + 1}</td>
+                            <td className="py-2 px-4 font-mono text-xs">{stu.nisn}</td>
+                            <td className="py-2 px-4 font-medium text-slate-800">{stu.name}</td>
+                            <td className="py-2 px-4 text-center text-xs">{stu.gender}</td>
+                            <td className="py-2 px-4 text-center">
+                              <button onClick={() => handleDeleteStudent(stu.id)} className="text-rose-600 hover:underline text-xs font-semibold">
+                                Hapus
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                  <h2 className="text-base font-bold text-slate-900 border-b border-slate-200 pb-2">
+                    Pengaturan Guru & Daftar Poin Rapor — {currentSubject.name}
+                  </h2>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Guru Pengampu</label>
+                      <input
+                        type="text"
+                        value={currentSubject.teacher}
+                        onChange={(e) => handleUpdateSubjectMeta('teacher', e.target.value)}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Komponen ASAS</label>
+                      <select
+                        value={currentSubject.hasAsas ? 'true' : 'false'}
+                        onChange={(e) => handleUpdateSubjectMeta('hasAsas', e.target.value === 'true')}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                      >
+                        <option value="true">Ada ASAS (70% Rata-rata + 30% ASAS)</option>
+                        <option value="false">Tanpa ASAS (100% Rata-rata Indikator)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleAddIndicator} className="flex flex-col md:flex-row gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+                    <input
+                      type="text"
+                      value={newIndDomain}
+                      onChange={(e) => setNewIndDomain(e.target.value)}
+                      placeholder="Elemen / Domain (misal: Bilangan)"
+                      className="md:w-64 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={newIndText}
+                      onChange={(e) => setNewIndText(e.target.value)}
+                      placeholder="Teks poin indikator rapor baru..."
+                      className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    />
+                    <button type="submit" className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                      + Tambah Poin
+                    </button>
+                  </form>
+
+                  <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg">
+                    {currentSubject.indicators.map((ind) => (
+                      <div key={ind.id} className="p-3.5 flex items-center justify-between gap-4 hover:bg-slate-50">
+                        <div>
+                          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{ind.domain}</span>
+                          <p className="text-sm text-slate-800 mt-1">● {ind.text}</p>
+                        </div>
+                        <button
+                          onClick={() => handleDeleteIndicator(ind.id)}
+                          className="text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'export' && (
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-5">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">Ekspor Format Rapor Resmi (.xlsx)</h2>
+                    <p className="text-sm text-slate-500 mt-1">
+                      Menghasilkan file Excel dengan desain, warna sel abu tua/muda, border tebal/tipis/double, lebar kolom, rumus otomatis, narasi eksposisi akademik & perilaku menyeluruh, serta kolom tanda tangan.
+                    </p>
+                  </div>
+                  <button
+                    disabled={isExporting}
+                    onClick={handleExportAllRaporZip}
+                    className="bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow-sm whitespace-nowrap"
+                  >
+                    {isExporting ? 'Sedang Memproses...' : `Unduh Semua Siswa (${students.length} File .ZIP)`}
+                  </button>
+                </div>
+
+                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+                  {students.map((stu, idx) => (
+                    <div key={stu.id} className="p-4 flex items-center justify-between hover:bg-slate-50">
+                      <div>
+                        <div className="font-bold text-slate-800">{idx + 1}. {stu.name}</div>
+                        <div className="text-xs text-slate-500">NISN: {stu.nisn} • Jenis Kelamin: {stu.gender === 'P' ? 'Perempuan' : 'Laki-laki'} • Kelas {period.className}</div>
+                      </div>
+                      <button
+                        disabled={isExporting}
+                        onClick={() => handleExportSingleRapor(stu)}
+                        className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm"
+                      >
+                        Unduh Rapor (.xlsx)
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
