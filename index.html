@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistem Olah Nilai & Analisis Rapor Guru v3</title>
+  <title>Sistem Olah Nilai & Analisis Rapor Guru v4</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS (Baca Import Excel/CSV) -->
@@ -30,7 +30,7 @@
       className: '6 Parigel',
       homeroomTeacher: 'Farhan Nugraha Fachrudin, S.Si.',
       homeroomNuptk: '2857764665137362',
-      principal: 'Iyus Nurbaeti, M.Pd.',
+      principal: 'Iyus Nurbaeti, M.Pd. Yusup',
       principalNuptk: '4257760661300063',
       reportDate: 'Bandung, 23 Desember 2026'
     };
@@ -425,7 +425,7 @@
           const firstClause = clauses[0];
           const remainingClauses = clauses
             .slice(1)
-            .map((c) => (isEn ? `In addition, ${student.name} ${c}.` : `Selain itu, ${student.name} ${c}.`))
+            .map((c) => (isEn ? `In addition, ${student.name} ${c}.` : `Selain itu, Ananda ${c}.`))
             .join(' ');
           capaianParagraph = `Alhamdulillah, ${student.name} ${firstClause}. ${remainingClauses}`;
         }
@@ -578,7 +578,7 @@
       wb.creator = 'Sistem Olah Nilai & Analisis Rapor Guru';
       wb.created = new Date();
 
-      const FONT_NAME = 'Chinacat';
+      const FONT_NAME = 'Andika New Basic';
 
       const fillDark = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF595959' } };
       const fillMed = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF7F7F7F' } };
@@ -2041,19 +2041,67 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
 
       const [newIndDomain, setNewIndDomain] = useState('');
       const [newIndText, setNewIndText] = useState('');
+      const [quickAddDomain, setQuickAddDomain] = useState(null);
+      const [quickAddText, setQuickAddText] = useState('');
       const [newStuName, setNewStuName] = useState('');
       const [newStuNisn, setNewStuNisn] = useState('');
       const [newStuGender, setNewStuGender] = useState('L');
       const [masterImportMode, setMasterImportMode] = useState('replace');
 
+      useEffect(() => {
+        const subj = subjects.find((s) => s.id === selectedSubjectId);
+        if (subj && subj.indicators && subj.indicators.length > 0) {
+          setNewIndDomain(subj.indicators[subj.indicators.length - 1].domain);
+        } else {
+          setNewIndDomain('');
+        }
+        setQuickAddDomain(null);
+        setQuickAddText('');
+      }, [selectedSubjectId]);
+
       const handleAddIndicator = (e) => {
         e.preventDefault();
-        if (!newIndDomain.trim() || !newIndText.trim()) return;
-        const newInd = { id: `${selectedSubjectId}_${Date.now()}`, domain: newIndDomain.trim(), text: newIndText.trim() };
+        if (!newIndText.trim()) return;
+        const targetDomain =
+          newIndDomain.trim() ||
+          currentSubject?.indicators?.[currentSubject.indicators.length - 1]?.domain ||
+          'Umum';
+        const newInd = { id: `${selectedSubjectId}_${Date.now()}`, domain: targetDomain, text: newIndText.trim() };
         setSubjects((prev) =>
           prev.map((subj) => (subj.id === selectedSubjectId ? { ...subj, indicators: [...subj.indicators, newInd] } : subj))
         );
+        setNewIndDomain(targetDomain);
         setNewIndText('');
+      };
+
+      const handleQuickAddToDomain = (e, domainName) => {
+        e.preventDefault();
+        if (!quickAddText.trim()) return;
+        const newInd = {
+          id: `${selectedSubjectId}_${Date.now()}`,
+          domain: domainName,
+          text: quickAddText.trim()
+        };
+        setSubjects((prev) =>
+          prev.map((subj) => {
+            if (subj.id !== selectedSubjectId) return subj;
+            const list = [...subj.indicators];
+            let lastIdx = -1;
+            for (let i = list.length - 1; i >= 0; i--) {
+              if (list[i].domain === domainName) {
+                lastIdx = i;
+                break;
+              }
+            }
+            if (lastIdx !== -1) {
+              list.splice(lastIdx + 1, 0, newInd);
+            } else {
+              list.push(newInd);
+            }
+            return { ...subj, indicators: list };
+          })
+        );
+        setQuickAddText('');
       };
 
       const handleDeleteIndicator = (indId) => {
@@ -2086,12 +2134,15 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
         wsStu['!cols'] = [{ wch: 18 }, { wch: 36 }, { wch: 22 }];
         XLSX.utils.book_append_sheet(wb, wsStu, 'Daftar Siswa');
 
-        // Sheet 2: Mapel, Guru & Poin Rapor
+        // Sheet 2: Mapel, Guru & Poin Rapor (Mendukung Fill-Down: Mapel, Guru & Elemen cukup ditulis sekali di baris pertama!)
         const indRows = [
           ['Mata Pelajaran', 'Nama Guru', 'Elemen / Domain', 'Poin Rapor'],
-          ['Pendidikan Agama Islam dan Budi Pekerti', 'Teguh Saputra', "Al-Qur'an dan Hadis", 'Memahami surah At-Tin'],
-          ['Bahasa Indonesia', 'Farhan Nugraha Fachrudin', 'Menyimak', 'Menganalisis informasi dengan mengidentifikasikan urutan proses kejadian dan nilai-nilai dari berbagai tipe teks fiksi'],
-          ['Matematika', 'Farhan Nugraha Fachrudin', 'Bilangan', 'Menyelesaikan masalah yang berkaitan dengan uang']
+          ['Bahasa Indonesia', 'Farhan Nugraha Fachrudin', 'Menyimak', 'Menganalisis informasi dengan mengidentifikasikan urutan proses kejadian dari berbagai tipe teks fiksi'],
+          ['', '', '', 'Mengidentifikasi nilai-nilai dari berbagai tipe teks fiksi yang disajikan dalam bentuk lisan'],
+          ['', '', 'Membaca dan Memirsa', 'Memahami informasi dan kosakata baru yang memiliki makna denotatif, konotatif, dan kiasan'],
+          ['', '', '', 'Mengidentifikasi objek, fenomena, dan karakter dari teks bacaan'],
+          ['Matematika', 'Farhan Nugraha Fachrudin', 'Bilangan', 'Menyelesaikan masalah yang berkaitan dengan uang'],
+          ['', '', '', 'Melakukan operasi penjumlahan bilangan cacah sampai 100.000']
         ];
         const wsInd = XLSX.utils.aoa_to_sheet(indRows);
         wsInd['!cols'] = [{ wch: 38 }, { wch: 28 }, { wch: 26 }, { wch: 65 }];
@@ -2193,37 +2244,46 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                 }
               }
 
-              // Proses Sheet Mapel, Guru & Poin Rapor
+              // Proses Sheet Mapel, Guru & Poin Rapor (Mendukung Fill-Down: jika kolom Mapel/Guru/Elemen dikosongkan, otomatis ikut baris atasnya)
               if (sheetType === 'indicators') {
                 const groupedIndicators = {};
                 const teacherUpdates = {};
+                let lastSubjId = selectedSubjectId;
+                let lastDomain = 'Umum';
 
                 for (let r = headerRowIdx + 1; r < rows.length; r++) {
                   const row = rows[r];
                   const rawMapel = cols.idxMapel !== -1 ? String(row[cols.idxMapel] || '').trim() : '';
                   const rawGuru = cols.idxGuru !== -1 ? String(row[cols.idxGuru] || '').trim() : '';
-                  const rawDomain = cols.idxDomain !== -1 ? String(row[cols.idxDomain] || '').trim() || 'Umum' : 'Umum';
+                  const rawDomainCell = cols.idxDomain !== -1 ? String(row[cols.idxDomain] || '').trim() : '';
                   const rawText = cols.idxPoin !== -1 ? String(row[cols.idxPoin] || '').trim() : '';
 
-                  if (!rawMapel && !rawGuru && !rawText) continue;
+                  if (!rawMapel && !rawGuru && !rawDomainCell && !rawText) continue;
 
-                  let targetSubjId = selectedSubjectId;
                   if (rawMapel) {
                     const normM = normalizeText(rawMapel);
                     const foundSubj = subjects.find(
                       (s) => normalizeText(s.name).includes(normM) || normM.includes(normalizeText(s.name))
                     );
-                    if (foundSubj) targetSubjId = foundSubj.id;
+                    if (foundSubj) {
+                      lastSubjId = foundSubj.id;
+                      lastDomain = 'Umum';
+                    }
+                  }
+
+                  if (rawDomainCell) {
+                    lastDomain = rawDomainCell;
                   }
 
                   if (rawGuru) {
-                    teacherUpdates[targetSubjId] = rawGuru;
+                    teacherUpdates[lastSubjId] = rawGuru;
                   }
+
                   if (rawText) {
-                    if (!groupedIndicators[targetSubjId]) groupedIndicators[targetSubjId] = [];
-                    groupedIndicators[targetSubjId].push({
-                      id: `${targetSubjId}_${Date.now()}_${r}`,
-                      domain: rawDomain,
+                    if (!groupedIndicators[lastSubjId]) groupedIndicators[lastSubjId] = [];
+                    groupedIndicators[lastSubjId].push({
+                      id: `${lastSubjId}_${Date.now()}_${r}`,
+                      domain: lastDomain,
                       text: rawText
                     });
                     importedIndicatorsCount += 1;
@@ -3246,7 +3306,7 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                       Unduh & Unggah Daftar Siswa + NISN, Mapel, Guru & Poin Rapor dalam 1 File
                     </h2>
                     <p className="text-xs text-emerald-100/90 mt-0.5">
-                      File <strong>Template_Master_Rapor_Terpadu.xlsx</strong> berisi 2 sheet sekaligus (Sheet 1: <em>Daftar Siswa</em>, Sheet 2: <em>Mapel, Guru & Poin Rapor</em>). Cukup isi 1 file lalu unggah di sini!
+                      File <strong>Template_Master_Rapor_Terpadu.xlsx</strong> berisi 2 sheet sekaligus. Di Sheet 2, <strong>Nama Mapel, Guru & Elemen cukup ditulis 1x di baris pertama</strong>—baris berikutnya boleh langsung isi kolom <em>Poin Rapor</em> saja!
                     </p>
                   </div>
 
@@ -3485,40 +3545,124 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                   </div>
 
                   <form onSubmit={handleAddIndicator} className="flex flex-col md:flex-row gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
-                    <input
-                      type="text"
-                      value={newIndDomain}
-                      onChange={(e) => setNewIndDomain(e.target.value)}
-                      placeholder="Elemen / Domain (misal: Bilangan)"
-                      className="md:w-64 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-                    />
+                    <div className="md:w-64">
+                      <input
+                        type="text"
+                        list={`domain-list-${currentSubject.id}`}
+                        value={newIndDomain}
+                        onChange={(e) => setNewIndDomain(e.target.value)}
+                        placeholder="Elemen (otomatis terisi / ketik baru)"
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                      />
+                      <datalist id={`domain-list-${currentSubject.id}`}>
+                        {Array.from(new Set(currentSubject.indicators.map((i) => i.domain))).map((dom) => (
+                          <option key={dom} value={dom} />
+                        ))}
+                      </datalist>
+                    </div>
                     <input
                       type="text"
                       value={newIndText}
                       onChange={(e) => setNewIndText(e.target.value)}
-                      placeholder="Teks poin indikator rapor baru..."
+                      placeholder="Ketik poin rapor baru lalu tekan Enter / + Tambah Poin..."
                       className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
                     />
-                    <button type="submit" className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                    <button type="submit" className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap">
                       + Tambah Poin
                     </button>
                   </form>
 
-                  <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg">
-                    {currentSubject.indicators.map((ind) => (
-                      <div key={ind.id} className="p-3.5 flex items-center justify-between gap-4 hover:bg-slate-50">
-                        <div>
-                          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{ind.domain}</span>
-                          <p className="text-sm text-slate-800 mt-1">● {ind.text}</p>
+                  <div className="space-y-3">
+                    {(() => {
+                      const domainGroups = [];
+                      currentSubject.indicators.forEach((ind) => {
+                        const existing = domainGroups.find((g) => g.domain === ind.domain);
+                        if (existing) existing.items.push(ind);
+                        else domainGroups.push({ domain: ind.domain, items: [ind] });
+                      });
+
+                      if (domainGroups.length === 0) {
+                        return (
+                          <div className="p-6 text-center text-sm text-slate-400 border border-dashed border-slate-300 rounded-lg">
+                            Belum ada poin rapor pada mata pelajaran ini. Silakan tambahkan di atas.
+                          </div>
+                        );
+                      }
+
+                      return domainGroups.map((grp) => (
+                        <div key={grp.domain} className="border border-slate-200 rounded-xl overflow-hidden">
+                          <div className="bg-emerald-50/90 px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-extrabold uppercase tracking-wide text-emerald-900">
+                                Elemen: {grp.domain}
+                              </span>
+                              <span className="text-[11px] bg-white text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 font-semibold">
+                                {grp.items.length} Poin
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuickAddDomain(quickAddDomain === grp.domain ? null : grp.domain);
+                                setQuickAddText('');
+                              }}
+                              className="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1 rounded-lg text-xs font-bold shadow-sm"
+                            >
+                              + Tambah Baris di Elemen Ini
+                            </button>
+                          </div>
+
+                          <div className="divide-y divide-slate-200 bg-white">
+                            {grp.items.map((ind) => (
+                              <div key={ind.id} className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-slate-50">
+                                <p className="text-sm text-slate-800">● {ind.text}</p>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteIndicator(ind.id)}
+                                  className="text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0"
+                                >
+                                  Hapus
+                                </button>
+                              </div>
+                            ))}
+
+                            {quickAddDomain === grp.domain && (
+                              <form
+                                onSubmit={(e) => handleQuickAddToDomain(e, grp.domain)}
+                                className="p-3 bg-amber-50/70 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+                              >
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={quickAddText}
+                                  onChange={(e) => setQuickAddText(e.target.value)}
+                                  placeholder={`Tambah poin baru di elemen "${grp.domain}" (tekan Enter untuk simpan)...`}
+                                  className="flex-1 border border-amber-300 rounded-lg px-3 py-1.5 text-sm bg-white"
+                                />
+                                <div className="flex gap-1.5">
+                                  <button
+                                    type="submit"
+                                    className="bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold"
+                                  >
+                                    Simpan Baris
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setQuickAddDomain(null);
+                                      setQuickAddText('');
+                                    }}
+                                    className="bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                                  >
+                                    Tutup
+                                  </button>
+                                </div>
+                              </form>
+                            )}
+                          </div>
                         </div>
-                        <button
-                          onClick={() => handleDeleteIndicator(ind.id)}
-                          className="text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg text-xs font-semibold"
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    ))}
+                      ));
+                    })()}
                   </div>
                 </div>
               </div>
