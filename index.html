@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistem Olah Nilai & Analisis Rapor Guru v4</title>
+  <title>Sistem Olah Nilai & Analisis Rapor Guru v5</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS (Baca Import Excel/CSV) -->
@@ -30,7 +30,7 @@
       className: '6 Parigel',
       homeroomTeacher: 'Farhan Nugraha Fachrudin, S.Si.',
       homeroomNuptk: '2857764665137362',
-      principal: 'Iyus Nurbaeti, M.Pd.',
+      principal: 'Iyus Nurbaeti, M.Pd. Yusup',
       principalNuptk: '4257760661300063',
       reportDate: 'Bandung, 23 Desember 2026'
     };
@@ -282,7 +282,7 @@
       M3: {
         label: 'M3 (97–100)',
         capaianId: 'menunjukkan penguasaan yang sangat optimal dan melampaui ekspektasi dalam {materi}',
-        rekomendasiId: 'Pertahankan prestasi luar biasa ini dengan terus mengeksplorasi tantangan maupun proyek pengayaan yang lebih kompleks sesuai minat dan potensi ${student.name}.',
+        rekomendasiId: 'Pertahankan prestasi luar biasa ini dengan terus mengeksplorasi tantangan maupun proyek pengayaan yang lebih kompleks sesuai minat dan potensi Ananda.',
         capaianEn: 'has demonstrated exceptional mastery and exceeded expectations in {materi}',
         rekomendasiEn: 'Keep up this outstanding achievement by exploring more complex enrichment challenges and creative projects.'
       },
@@ -425,7 +425,7 @@
           const firstClause = clauses[0];
           const remainingClauses = clauses
             .slice(1)
-            .map((c) => (isEn ? `In addition, ${student.name} ${c}.` : `Selain itu, ${student.name} ${c}.`))
+            .map((c) => (isEn ? `In addition, ${student.name} ${c}.` : `Selain itu, Ananda ${c}.`))
             .join(' ');
           capaianParagraph = `Alhamdulillah, ${student.name} ${firstClause}. ${remainingClauses}`;
         }
@@ -480,17 +480,17 @@
 
       if (strongDims.length > 0) {
         const dimTexts = strongDims.slice(0, 4).map((d) => DIMENSION_LABELS_ID[d.category] || d.category);
-        p1 += `${student.name} sangat menonjol dan membudayakan nilai-nilai karakter terutama pada aspek ${joinListNatural(dimTexts, false)}. `;
+        p1 += `Ananda sangat menonjol dan membudayakan nilai-nilai karakter terutama pada aspek ${joinListNatural(dimTexts, false)}. `;
       } else if (solidDims.length > 0) {
         const dimTexts = solidDims.slice(0, 3).map((d) => DIMENSION_LABELS_ID[d.category] || d.category);
-        p1 += `${student.name} menunjukkan konsistensi yang baik pada aspek ${joinListNatural(dimTexts, false)}. `;
+        p1 += `Ananda menunjukkan konsistensi yang baik pada aspek ${joinListNatural(dimTexts, false)}. `;
       }
 
       if (topStrengths.length > 0) {
         const sampleStrengths = topStrengths
           .slice(0, 3)
           .map((s) => formatIndicatorPhrase(s.text));
-        p1 += `Kebiasaan positif yang paling melekat dalam keseharian ${student.name} di antaranya adalah ${joinListNatural(sampleStrengths, false)}.`;
+        p1 += `Kebiasaan positif yang paling melekat dalam keseharian Ananda di antaranya adalah ${joinListNatural(sampleStrengths, false)}.`;
       }
 
       // Paragraf 2: Sinkronisasi Guru & Orang Tua + Target Penguatan & Rekomendasi Tindak Lanjut
@@ -498,7 +498,7 @@
       if (guruAvg !== '-' && ortuAvg !== '-') {
         const diff = Math.abs(Number(guruAvg) - Number(ortuAvg));
         if (diff <= 0.35) {
-          p2 += `Berdasarkan hasil pemantauan kolaboratif antara sekolah (rata-rata ${guruAvg}/4.00) dan orang tua di rumah (rata-rata ${ortuAvg}/4.00), terlihat keselarasan pembiasaan sikap ${student.name} di kedua lingkungan. `;
+          p2 += `Berdasarkan hasil pemantauan kolaboratif antara sekolah (rata-rata ${guruAvg}/4.00) dan orang tua di rumah (rata-rata ${ortuAvg}/4.00), terlihat keselarasan pembiasaan sikap Ananda di kedua lingkungan. `;
         } else {
           p2 += `Hasil observasi menunjukkan capaian perilaku di sekolah (rata-rata ${guruAvg}/4.00) dan di rumah (rata-rata ${ortuAvg}/4.00) memiliki dinamika yang saling melengkapi sehingga komunikasi rutin antara wali kelas dan orang tua sangat bermanfaat. `;
         }
@@ -508,14 +508,14 @@
         const focusBehaviors = needsAttention
           .slice(0, 4)
           .map((n) => formatIndicatorPhrase(n.text));
-        p2 += `Sebagai target pembinaan berkelanjutan agar seluruh standar karakter sekolah tercapai secara paripurna, ${student.name} perlu terus didampingi dan diingatkan secara konsisten dalam hal ${joinListNatural(focusBehaviors, false)}. `;
-        p2 += `Dengan pembiasaan positif dan keteladanan bersama antara guru di sekolah serta orang tua di rumah, insyaAllah ${student.name} akan semakin mandiri dan istikamah mengamalkan seluruh nilai karakter tersebut.`;
+        p2 += `Sebagai target pembinaan berkelanjutan agar seluruh standar karakter sekolah tercapai secara paripurna, Ananda perlu terus didampingi dan diingatkan secara konsisten dalam hal ${joinListNatural(focusBehaviors, false)}. `;
+        p2 += `Dengan pembiasaan positif dan keteladanan bersama antara guru di sekolah serta orang tua di rumah, insyaAllah Ananda akan semakin mandiri dan istikamah mengamalkan seluruh nilai karakter tersebut.`;
       } else {
         if (developingDims.length > 0) {
           const devDimNames = developingDims.map((d) => d.category);
-          p2 += `Untuk pencapaian yang semakin optimal pada semester berikutnya, ${student.name} didorong untuk terus meningkatkan konsistensi pada dimensi ${joinListNatural(devDimNames, false)} serta menjadi teladan kebaikan bagi teman-teman di lingkungan sekolah.`;
+          p2 += `Untuk pencapaian yang semakin optimal pada semester berikutnya, Ananda didorong untuk terus meningkatkan konsistensi pada dimensi ${joinListNatural(devDimNames, false)} serta menjadi teladan kebaikan bagi teman-teman di lingkungan sekolah.`;
         } else {
-          p2 += `Pertahankan seluruh pembiasaan akhlak mulia, kedisiplinan, dan kemandirian yang telah terbangun dengan sangat baik ini agar ${student.name} terus tumbuh menjadi pribadi yang tangguh dan menginspirasi lingkungan sekitarnya.`;
+          p2 += `Pertahankan seluruh pembiasaan akhlak mulia, kedisiplinan, dan kemandirian yang telah terbangun dengan sangat baik ini agar Ananda terus tumbuh menjadi pribadi yang tangguh dan menginspirasi lingkungan sekitarnya.`;
         }
       }
 
@@ -621,8 +621,7 @@
       };
 
       const renderSubjectBlock = (ws, startRow, subj, options = {}) => {
-        const isSheet1 = subj.sheet === 1;
-        const helperColStart = isSheet1 ? 14 : 11;
+        const helperColStart = 14;
         const colKkm = helperColStart;
         const colNilai = helperColStart + 1;
         const colAvg = helperColStart + 2;
@@ -825,10 +824,10 @@
         }
 
         if (options.isSwimming && student.gender === 'P') {
-          ws.getCell(rFirstContent, 14).value = 'Guru berenang Perempuan';
-          ws.getCell(rFirstContent, 14).font = { name: FONT_NAME, size: 9, bold: true };
-          ws.getCell(rFirstContent + 1, 14).value = 'Irena Putri';
-          ws.getCell(rFirstContent + 1, 14).font = { name: FONT_NAME, size: 9 };
+          ws.getCell(rFirstContent, 18).value = 'Guru berenang Perempuan';
+          ws.getCell(rFirstContent, 18).font = { name: FONT_NAME, size: 9, bold: true };
+          ws.getCell(rFirstContent + 1, 18).value = 'Irena Putri';
+          ws.getCell(rFirstContent + 1, 18).font = { name: FONT_NAME, size: 9 };
         }
 
         const midSplitRow = Math.floor((rFirstContent + rLastContent) / 2);
@@ -955,6 +954,9 @@
             cursorRow = endR + 2;
           }
         });
+        if (cursorRow > 2) {
+          ws.pageSetup.printArea = `A1:M${cursorRow - 2}`;
+        }
       });
 
       const colWidthsBehavior = [2.5, 18, 3, 13.5, 28, 4.2, 4.2, 4.2, 4.2, 44, 3, 9.5];
@@ -3136,7 +3138,7 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                               [currentStudent.id]: { ...(prev[currentStudent.id] || {}), whole: e.target.value }
                             }))
                           }
-                          placeholder={`Klik "Generate Narasi" untuk menyusun narasi eksposisi menyeluruh berdasarkan capaian 60 target perilaku sekolah ${student.name} ${currentStudent.name}...`}
+                          placeholder={`Klik "Generate Narasi" untuk menyusun narasi eksposisi menyeluruh berdasarkan capaian 60 target perilaku sekolah Ananda ${currentStudent.name}...`}
                           className="w-full border border-emerald-300 rounded-lg p-3 text-xs leading-relaxed bg-white text-slate-800"
                         />
                         <p className="text-[11px] text-slate-500">
