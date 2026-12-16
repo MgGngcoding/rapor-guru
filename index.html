@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistem Olah Nilai, Analisis Rapor, SKL & Transkrip v6</title>
+  <title>Sistem Olah Nilai, Analisis Rapor, SKL & Transkrip v7 (Cloud Sync)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS (Baca Import Excel/CSV) -->
@@ -19,6 +19,9 @@
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <!-- Babel untuk menjalankan JSX langsung di Chrome -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Firebase App & Realtime Database SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
   <div id="root"></div>
@@ -32,7 +35,7 @@
       className: '6 Parigel',
       homeroomTeacher: 'Farhan Nugraha Fachrudin, S.Si.',
       homeroomNuptk: '2857764665137362',
-      principal: 'Iyus Nurbaeti, M.Pd. Yusup',
+      principal: 'Iyus Nurbaeti, M.Pd.',
       principalNuptk: '4257760661300063',
       reportDate: 'Bandung, 23 Desember 2026'
     };
@@ -1197,12 +1200,37 @@
       sklIssuePlaceDate: 'Kota Bandung, 2 Juni 2026',
       transkripNumber: '000/SDBINEKAS/TU/VII/2026',
       transkripIssuePlaceDate: 'Kota Bandung,  Juli 2026',
-      principalName: 'Iyus Nurbaeti Yusup, M.Pd.',
+      principalName: 'Iyus Nurbaeti, M.Pd.',
       principalNuptk: '4257760661300063',
       principalNip: '',
       kopImageBase64: '',
       plhAlias: 'Life Skills'
     };
+
+
+    // ==========================================
+    // KONFIGURASI FIREBASE REALTIME DATABASE (TERTANAM)
+    // ==========================================
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAAyQDs7bPMOgBzCgOiZCL9DHp9NgFJzqI",
+      authDomain: "rapor-sekolah-b1f7b.firebaseapp.com",
+      databaseURL: "https://rapor-sekolah-b1f7b-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "rapor-sekolah-b1f7b",
+      storageBucket: "rapor-sekolah-b1f7b.firebasestorage.app",
+      messagingSenderId: "990020882669",
+      appId: "1:990020882669:web:e9dfff85fa661f1b5cfce4"
+    };
+
+    const CLOUD_ROOM_STORAGE_KEY = 'rapor_cloud_room_id_v1';
+    const DEFAULT_CLOUD_ROOM = 'RAPOR-6-PARIGEL-2026';
+
+    function getFirebaseDb() {
+      if (!window.firebase) return null;
+      if (!window.firebase.apps.length) {
+        window.firebase.initializeApp(EMBEDDED_FIREBASE_CONFIG);
+      }
+      return window.firebase.database();
+    }
 
     function formatIndoDecimal(num) {
       if (num === null || num === undefined || isNaN(Number(num))) return '-';
@@ -1924,6 +1952,21 @@
       const itemAnalysisFileInputRef = useRef(null);
       const backupFileInputRef = useRef(null);
 
+      // Cloud Sync States & Refs
+      const [cloudRoom, setCloudRoom] = useState(
+        () => localStorage.getItem(CLOUD_ROOM_STORAGE_KEY) || DEFAULT_CLOUD_ROOM
+      );
+      const [cloudStatus, setCloudStatus] = useState('connecting'); // 'connecting' | 'online' | 'syncing' | 'error' | 'offline'
+      const [cloudLastSync, setCloudLastSync] = useState('');
+      const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
+      const [tempRoomInput, setTempRoomInput] = useState('');
+
+      const isApplyingRemoteRef = useRef(false);
+      const lastSyncedHashRef = useRef('');
+      const cloudPushTimerRef = useRef(null);
+      const initialCloudCheckedRef = useRef(false);
+
+
       const [sklConfig, setSklConfig] = useState(
         () => JSON.parse(localStorage.getItem('rapor_skl_config')) || INITIAL_SKL_CONFIG
       );
@@ -1962,6 +2005,173 @@
         localStorage.setItem('rapor_narratives', JSON.stringify(subjectNarratives));
         setLastSavedTime(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       }, [period, students, subjects, narrativeTemplates, grades, asasScores, itemAnalyses, behaviorLogs, behaviorComments, subjectNarratives]);
+
+      // Helper merangkum seluruh state menjadi satu objek payload
+      const buildFullPayload = () => ({
+        period,
+        students,
+        subjects,
+        narrativeTemplates,
+        grades,
+        asasScores,
+        itemAnalyses,
+        behaviorLogs,
+        behaviorComments,
+        subjectNarratives,
+        sklConfig,
+        sklBiodata,
+        sklRecords
+      });
+
+      // Terapkan data dari Cloud ke state React
+      const applyCloudPayload = (payload) => {
+        if (!payload || typeof payload !== 'object') return;
+        isApplyingRemoteRef.current = true;
+        if (payload.period) setPeriod(payload.period);
+        if (payload.students && Array.isArray(payload.students) && payload.students.length > 0) {
+          setStudents(payload.students);
+          setSelectedStudentId((prevId) =>
+            payload.students.some((s) => s.id === prevId) ? prevId : payload.students[0].id
+          );
+        }
+        if (payload.subjects && Array.isArray(payload.subjects) && payload.subjects.length > 0) {
+          setSubjects(payload.subjects);
+          setSelectedSubjectId((prevSubj) =>
+            payload.subjects.some((s) => s.id === prevSubj) ? prevSubj : payload.subjects[0].id
+          );
+        }
+        if (payload.narrativeTemplates) setNarrativeTemplates(payload.narrativeTemplates);
+        if (payload.grades !== undefined) setGrades(payload.grades || {});
+        if (payload.asasScores !== undefined) setAsasScores(payload.asasScores || {});
+        if (payload.itemAnalyses !== undefined) setItemAnalyses(payload.itemAnalyses || {});
+        if (payload.behaviorLogs !== undefined) setBehaviorLogs(payload.behaviorLogs || {});
+        if (payload.behaviorComments !== undefined) setBehaviorComments(payload.behaviorComments || {});
+        if (payload.subjectNarratives !== undefined) setSubjectNarratives(payload.subjectNarratives || {});
+        if (payload.sklConfig) setSklConfig(payload.sklConfig);
+        if (payload.sklBiodata !== undefined) setSklBiodata(payload.sklBiodata || {});
+        if (payload.sklRecords !== undefined) setSklRecords(payload.sklRecords || {});
+
+        setTimeout(() => {
+          isApplyingRemoteRef.current = false;
+        }, 300);
+      };
+
+      // Listener Realtime dari Firebase (menarik perubahan dari perangkat lain secara instan)
+      useEffect(() => {
+        const cleanRoom = (cloudRoom || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!cleanRoom) {
+          setCloudStatus('offline');
+          return;
+        }
+        localStorage.setItem(CLOUD_ROOM_STORAGE_KEY, cleanRoom);
+        initialCloudCheckedRef.current = false;
+
+        const db = getFirebaseDb();
+        if (!db) {
+          setCloudStatus('error');
+          return;
+        }
+
+        setCloudStatus('connecting');
+        const roomRef = db.ref(`rapor_sync_rooms/${cleanRoom}`);
+
+        const handleSnapshot = (snapshot) => {
+          const val = snapshot.val();
+          if (val && val.jsonString) {
+            initialCloudCheckedRef.current = true;
+            if (val.jsonString !== lastSyncedHashRef.current) {
+              lastSyncedHashRef.current = val.jsonString;
+              try {
+                const parsed = JSON.parse(val.jsonString);
+                applyCloudPayload(parsed);
+              } catch (err) {
+                console.error('Gagal parse data cloud:', err);
+              }
+            }
+            setCloudStatus('online');
+            setCloudLastSync(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+          } else {
+            // Cloud ruangan ini masih kosong -> otomatis unggah data perangkat saat ini sebagai data awal
+            initialCloudCheckedRef.current = true;
+            const initialJson = JSON.stringify(buildFullPayload());
+            lastSyncedHashRef.current = initialJson;
+            setCloudStatus('syncing');
+            roomRef.set({
+              jsonString: initialJson,
+              updatedAt: Date.now()
+            }).then(() => {
+              setCloudStatus('online');
+              setCloudLastSync(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+            }).catch((err) => {
+              console.error('Gagal unggah awal ke Firebase:', err);
+              setCloudStatus('error');
+            });
+          }
+        };
+
+        const handleError = (err) => {
+          console.error('Firebase Realtime Error:', err);
+          setCloudStatus('error');
+        };
+
+        roomRef.on('value', handleSnapshot, handleError);
+        return () => {
+          roomRef.off('value', handleSnapshot);
+        };
+      }, [cloudRoom]);
+
+      // Auto-Push ke Firebase setiap ada perubahan data di perangkat ini (debounce 1.2 detik)
+      useEffect(() => {
+        if (isApplyingRemoteRef.current || !initialCloudCheckedRef.current) return;
+        const cleanRoom = (cloudRoom || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!cleanRoom) return;
+
+        const currentJson = JSON.stringify(buildFullPayload());
+        if (currentJson === lastSyncedHashRef.current) return;
+
+        if (cloudPushTimerRef.current) clearTimeout(cloudPushTimerRef.current);
+        setCloudStatus('syncing');
+
+        cloudPushTimerRef.current = setTimeout(() => {
+          const db = getFirebaseDb();
+          if (!db) return;
+          lastSyncedHashRef.current = currentJson;
+          db.ref(`rapor_sync_rooms/${cleanRoom}`).set({
+            jsonString: currentJson,
+            updatedAt: Date.now()
+          }).then(() => {
+            setCloudStatus('online');
+            setCloudLastSync(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+          }).catch((err) => {
+            console.error('Gagal push ke Firebase:', err);
+            setCloudStatus('error');
+          });
+        }, 1200);
+
+        return () => {
+          if (cloudPushTimerRef.current) clearTimeout(cloudPushTimerRef.current);
+        };
+      }, [period, students, subjects, narrativeTemplates, grades, asasScores, itemAnalyses, behaviorLogs, behaviorComments, subjectNarratives, sklConfig, sklBiodata, sklRecords]);
+
+      const handleForcePushToCloud = () => {
+        const cleanRoom = (cloudRoom || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+        const db = getFirebaseDb();
+        if (!db || !cleanRoom) return;
+        const currentJson = JSON.stringify(buildFullPayload());
+        lastSyncedHashRef.current = currentJson;
+        setCloudStatus('syncing');
+        db.ref(`rapor_sync_rooms/${cleanRoom}`).set({
+          jsonString: currentJson,
+          updatedAt: Date.now()
+        }).then(() => {
+          setCloudStatus('online');
+          setCloudLastSync(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+          alert(`Seluruh data perangkat ini berhasil diunggah ke Cloud (Ruangan: ${cleanRoom})!`);
+        }).catch((err) => {
+          setCloudStatus('error');
+          alert('Gagal mengunggah ke Cloud. Periksa koneksi internet atau Rules Firebase Realtime Database Anda.');
+        });
+      };
 
       const currentStudent = students.find((s) => s.id === selectedStudentId) || students[0];
       const currentSubject = subjects.find((s) => s.id === selectedSubjectId) || subjects[0];
@@ -3620,8 +3830,40 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                 <div className="flex items-center gap-2.5">
                   <h1 className="text-xl font-bold tracking-tight">Sistem Olah Nilai & Analisis Rapor Guru</h1>
                   <span className="text-[11px] bg-emerald-950/80 text-emerald-200 px-2.5 py-0.5 rounded-full border border-emerald-600">
-                    ✓ Autosave Aktif ({lastSavedTime})
+                    ✓ Lokal ({lastSavedTime})
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTempRoomInput(cloudRoom);
+                      setIsCloudModalOpen(true);
+                    }}
+                    title="Klik untuk melihat/mengubah Kode Ruangan Sinkronisasi Antar-Perangkat"
+                    className={`text-[11px] px-2.5 py-0.5 rounded-full border font-semibold flex items-center gap-1.5 transition ${
+                      cloudStatus === 'online'
+                        ? 'bg-sky-950/90 text-sky-200 border-sky-500 hover:bg-sky-900'
+                        : cloudStatus === 'syncing' || cloudStatus === 'connecting'
+                        ? 'bg-amber-950/90 text-amber-200 border-amber-500'
+                        : 'bg-rose-950/90 text-rose-200 border-rose-500 hover:bg-rose-900'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        cloudStatus === 'online'
+                          ? 'bg-emerald-400'
+                          : cloudStatus === 'syncing' || cloudStatus === 'connecting'
+                          ? 'bg-amber-400 animate-ping'
+                          : 'bg-rose-400'
+                      }`}
+                    />
+                    {cloudStatus === 'online'
+                      ? `Cloud Tersinkron (${cloudRoom})${cloudLastSync ? ` • ${cloudLastSync}` : ''}`
+                      : cloudStatus === 'syncing'
+                      ? 'Menyinkronkan...'
+                      : cloudStatus === 'connecting'
+                      ? 'Menghubungkan Cloud...'
+                      : 'Cloud Terputus (Cek Koneksi/Rules)'}
+                  </button>
                 </div>
                 <p className="text-xs text-emerald-200 mt-0.5">
                   Kelas {period.className} • Semester {period.semester} • TA {period.academicYear} • {students.length} Siswa
@@ -5415,6 +5657,78 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
               </div>
             )}
 
+            {isCloudModalOpen && (
+              <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4">
+                <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                    <h3 className="font-bold text-base text-slate-900">Pengaturan Sinkronisasi Cloud</h3>
+                    <button
+                      type="button"
+                      onClick={() => setIsCloudModalOpen(false)}
+                      className="text-slate-400 hover:text-slate-700 font-bold text-lg"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div className="bg-sky-50 border border-sky-200 rounded-lg p-3 text-xs text-sky-900 space-y-1">
+                    <p className="font-bold">Database Firebase Sudah Tertanam Otomatis!</p>
+                    <p>
+                      Cukup buka file HTML ini di <strong>Perangkat A</strong> dan <strong>Perangkat B</strong> dengan <strong>Kode Ruangan</strong> yang sama. Semua perubahan nilai, soal, perilaku, narasi & SKL otomatis sinkron secara real-time.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Kode Ruangan Sinkronisasi (Huruf/Angka/Strip)
+                    </label>
+                    <input
+                      type="text"
+                      value={tempRoomInput}
+                      onChange={(e) => setTempRoomInput(e.target.value.toUpperCase())}
+                      placeholder="Misal: RAPOR-6-PARIGEL-2026"
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono uppercase"
+                    />
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={handleForcePushToCloud}
+                      className="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-3 py-2 rounded-lg text-xs font-bold"
+                      title="Paksa unggah data dari perangkat ini untuk menimpa data di Cloud"
+                    >
+                      ↑ Paksa Unggah Data Perangkat Ini
+                    </button>
+
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsCloudModalOpen(false)}
+                        className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-lg text-xs font-semibold"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cleaned = tempRoomInput.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+                          if (!cleaned) {
+                            alert('Kode ruangan tidak boleh kosong.');
+                            return;
+                          }
+                          setCloudRoom(cleaned);
+                          setIsCloudModalOpen(false);
+                        }}
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-xs font-bold"
+                      >
+                        Gunakan Ruangan Ini
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </main>
         </div>
       );
