@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistem Olah Nilai, Analisis Rapor, SKL & Transkrip v7 (Cloud Sync)</title>
+  <title>Sistem Olah Nilai, Analisis Rapor, SKL & Transkrip v8 (Cloud Sync + Sort & Cleanup)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS (Baca Import Excel/CSV) -->
@@ -35,15 +35,15 @@
       className: '6 Parigel',
       homeroomTeacher: 'Farhan Nugraha Fachrudin, S.Si.',
       homeroomNuptk: '2857764665137362',
-      principal: 'Iyus Nurbaeti, M.Pd.',
+      principal: 'Iyus Nurbaeti, M.Pd. Yusup',
       principalNuptk: '4257760661300063',
       reportDate: 'Bandung, 23 Desember 2026'
     };
 
     const INITIAL_STUDENTS = [
-      { id: 's1', nisn: '0134567891', name: 'Ahmad Fauzan Al-Ghifari', gender: 'L' },
-      { id: 's2', nisn: '0134567892', name: 'Aisyah Putri Ramadhani', gender: 'P' },
-      { id: 's3', nisn: '0134567893', name: 'Muhammad Rizky Pratama', gender: 'L' }
+      { id: 's1', nisn: '0134567891', name: 'Ahmad Fauzan Al-Ghifari', gender: 'L', className: '6 Parigel' },
+      { id: 's2', nisn: '0134567892', name: 'Aisyah Putri Ramadhani', gender: 'P', className: '6 Parigel' },
+      { id: 's3', nisn: '0134567893', name: 'Muhammad Rizky Pratama', gender: 'L', className: '6 Parigel' }
     ];
 
     const INITIAL_SUBJECTS = [
@@ -2176,6 +2176,30 @@
       const currentStudent = students.find((s) => s.id === selectedStudentId) || students[0];
       const currentSubject = subjects.find((s) => s.id === selectedSubjectId) || subjects[0];
 
+      // Pengurutan (Sort By) Daftar Siswa: 'default' | 'name_asc' | 'name_desc' | 'class_name'
+      const [studentSortBy, setStudentSortBy] = useState('default');
+      const [newStuClass, setNewStuClass] = useState('');
+      const [isCleanupModalOpen, setIsCleanupModalOpen] = useState(false);
+      const [selectedCleanupStudentIds, setSelectedCleanupStudentIds] = useState([]);
+
+      const sortedStudents = useMemo(() => {
+        const list = [...students];
+        if (studentSortBy === 'name_asc') {
+          list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'id', { sensitivity: 'base' }));
+        } else if (studentSortBy === 'name_desc') {
+          list.sort((a, b) => (b.name || '').localeCompare(a.name || '', 'id', { sensitivity: 'base' }));
+        } else if (studentSortBy === 'class_name') {
+          list.sort((a, b) => {
+            const clsA = (a.className || period.className || '').trim();
+            const clsB = (b.className || period.className || '').trim();
+            const cmpCls = clsA.localeCompare(clsB, 'id', { numeric: true, sensitivity: 'base' });
+            if (cmpCls !== 0) return cmpCls;
+            return (a.name || '').localeCompare(b.name || '', 'id', { sensitivity: 'base' });
+          });
+        }
+        return list;
+      }, [students, studentSortBy, period.className]);
+
       // HELPER HITUNG ANALISIS PERILAKU UNTUK SISWA MANAPUN
       const computeStudentBehaviorAnalysis = (stuId) => {
         const studentLogs = behaviorLogs[stuId] || {};
@@ -3102,13 +3126,13 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
 
         // Sheet 1: Daftar Siswa
         const stuRows = [
-          ['NISN', 'Nama Lengkap', 'Jenis Kelamin (L/P)'],
-          ['0134567891', 'Ahmad Fauzan Al-Ghifari', 'L'],
-          ['0134567892', 'Aisyah Putri Ramadhani', 'P'],
-          ['0134567893', 'Muhammad Rizky Pratama', 'L']
+          ['NISN', 'Nama Lengkap', 'Jenis Kelamin (L/P)', 'Kelas'],
+          ['0134567891', 'Ahmad Fauzan Al-Ghifari', 'L', period.className],
+          ['0134567892', 'Aisyah Putri Ramadhani', 'P', period.className],
+          ['0134567893', 'Muhammad Rizky Pratama', 'L', period.className]
         ];
         const wsStu = XLSX.utils.aoa_to_sheet(stuRows);
-        wsStu['!cols'] = [{ wch: 18 }, { wch: 36 }, { wch: 22 }];
+        wsStu['!cols'] = [{ wch: 18 }, { wch: 36 }, { wch: 22 }, { wch: 18 }];
         XLSX.utils.book_append_sheet(wb, wsStu, 'Daftar Siswa');
 
         // Sheet 2: Mapel, Guru & Poin Rapor (Mendukung Fill-Down: Mapel, Guru & Elemen cukup ditulis sekali di baris pertama!)
@@ -3165,6 +3189,7 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                 const idxNisn = rowUpper.findIndex((c) => c.includes('NISN') || c.includes('NIS'));
                 const idxNama = rowUpper.findIndex((c) => c.includes('NAMA'));
                 const idxJk = rowUpper.findIndex((c) => c.includes('KELAMIN') || c === 'L/P' || c === 'JK');
+                const idxKelas = rowUpper.findIndex((c) => c.includes('KELAS') || c.includes('ROMBEL'));
 
                 if (idxPoin !== -1 || idxMapel !== -1 || idxGuru !== -1) {
                   sheetType = 'indicators';
@@ -3175,7 +3200,7 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                 if (idxNisn !== -1 || idxNama !== -1) {
                   sheetType = 'students';
                   headerRowIdx = r;
-                  cols = { idxNisn, idxNama, idxJk };
+                  cols = { idxNisn, idxNama, idxJk, idxKelas };
                   break;
                 }
               }
@@ -3190,12 +3215,14 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                   const rawNisn = cols.idxNisn !== -1 ? String(row[cols.idxNisn] || '').trim() : '-';
                   const rawJk = cols.idxJk !== -1 ? String(row[cols.idxJk] || '').toUpperCase().trim() : 'L';
                   const gender = rawJk.startsWith('P') || rawJk === 'PEREMPUAN' || rawJk === 'F' ? 'P' : 'L';
+                  const rawKelas = cols.idxKelas !== -1 ? String(row[cols.idxKelas] || '').trim() : '';
 
                   parsedStudents.push({
                     id: `s_${Date.now()}_${r}`,
                     nisn: rawNisn || '-',
                     name: rawName,
-                    gender
+                    gender,
+                    className: rawKelas || period.className
                   });
                 }
 
@@ -3483,7 +3510,8 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
           id: `s_${Date.now()}`,
           nisn: newStuNisn.trim() || '-',
           name: newStuName.trim(),
-          gender: newStuGender
+          gender: newStuGender,
+          className: newStuClass.trim() || period.className
         };
         setStudents((prev) => [...prev, newStu]);
         setSelectedStudentId(newStu.id);
@@ -3491,15 +3519,90 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
         setNewStuNisn('');
       };
 
+      const removeStudentsCompletely = (idsToRemove) => {
+        const idSet = new Set(idsToRemove);
+        const remaining = students.filter((s) => !idSet.has(s.id));
+        if (remaining.length === 0) {
+          alert('Minimal harus menyisakan 1 siswa aktif dalam daftar.');
+          return false;
+        }
+        setStudents(remaining);
+        if (idSet.has(selectedStudentId)) {
+          setSelectedStudentId(remaining[0].id);
+        }
+
+        // Bersihkan seluruh jejak nilai, ASAS, analisis soal, perilaku, narasi, biodata & SKL siswa yang dihapus
+        const cleanMap = (prevObj) => {
+          const next = { ...prevObj };
+          idsToRemove.forEach((id) => delete next[id]);
+          return next;
+        };
+        setGrades(cleanMap);
+        setAsasScores(cleanMap);
+        setBehaviorLogs(cleanMap);
+        setBehaviorComments(cleanMap);
+        setSubjectNarratives(cleanMap);
+        setSklBiodata(cleanMap);
+        setSklRecords(cleanMap);
+        setItemAnalyses((prev) => {
+          const next = { ...prev };
+          Object.keys(next).forEach((subjId) => {
+            if (next[subjId]?.studentScores) {
+              const nextScores = { ...next[subjId].studentScores };
+              idsToRemove.forEach((id) => delete nextScores[id]);
+              next[subjId] = { ...next[subjId], studentScores: nextScores };
+            }
+          });
+          return next;
+        });
+        return true;
+      };
+
       const handleDeleteStudent = (stuId) => {
         if (students.length <= 1) {
           alert('Minimal harus ada 1 siswa dalam daftar.');
           return;
         }
-        if (!window.confirm('Hapus nama siswa ini dari daftar?')) return;
-        const filtered = students.filter((s) => s.id !== stuId);
-        setStudents(filtered);
-        if (selectedStudentId === stuId) setSelectedStudentId(filtered[0].id);
+        const target = students.find((s) => s.id === stuId);
+        if (!window.confirm(`Hapus siswa "${target?.name || ''}" beserta seluruh nilai, catatan perilaku, dan data SKL-nya?`)) return;
+        removeStudentsCompletely([stuId]);
+      };
+
+      const handleResetCategoryData = (category) => {
+        if (category === 'grades_asas') {
+          if (!window.confirm('Yakin ingin mengosongkan SEMUA Nilai Indikator, Catatan Harian, Nilai ASAS, dan Analisis Butir Soal untuk semua siswa?')) return;
+          setGrades({});
+          setAsasScores({});
+          setItemAnalyses({});
+          alert('Semua nilai akademik, ASAS, dan analisis soal berhasil dibersihkan.');
+        } else if (category === 'behavior') {
+          if (!window.confirm('Yakin ingin menghapus SEMUA Log Observasi Perilaku & Narasi Perilaku untuk semua siswa?')) return;
+          setBehaviorLogs({});
+          setBehaviorComments({});
+          alert('Semua data observasi dan narasi perilaku berhasil dibersihkan.');
+        } else if (category === 'narratives') {
+          if (!window.confirm('Yakin ingin menghapus SEMUA Narasi Capaian & Rekomendasi Akademik yang sudah di-generate?')) return;
+          setSubjectNarratives({});
+          alert('Semua narasi akademik berhasil dibersihkan.');
+        } else if (category === 'skl') {
+          if (!window.confirm('Yakin ingin menghapus SEMUA Riwayat Nilai Semester 4–6 & Biodata SKL/Transkrip?')) return;
+          setSklRecords({});
+          setSklBiodata({});
+          alert('Semua data SKL & Transkrip berhasil dibersihkan.');
+        } else if (category === 'all_reset') {
+          if (!window.confirm('PERINGATAN: Ini akan mereset seluruh aplikasi (daftar siswa, nilai, perilaku, narasi, dan SKL) kembali ke pengaturan awal kosong. Lanjutkan?')) return;
+          setStudents(INITIAL_STUDENTS);
+          setSelectedStudentId(INITIAL_STUDENTS[0].id);
+          setGrades({});
+          setAsasScores({});
+          setItemAnalyses({});
+          setBehaviorLogs({});
+          setBehaviorComments({});
+          setSubjectNarratives({});
+          setSklRecords({});
+          setSklBiodata({});
+          alert('Seluruh data aplikasi berhasil direset ke kondisi awal.');
+        }
       };
 
       const handleExportSingleRapor = async (student) => {
@@ -3537,8 +3640,8 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
         try {
           setIsExporting(true);
           const zip = new JSZip();
-          for (let i = 0; i < students.length; i++) {
-            const stu = students[i];
+          for (let i = 0; i < sortedStudents.length; i++) {
+            const stu = sortedStudents[i];
             const buffer = await buildFormattedRaporWorkbook(
               stu,
               period,
@@ -3873,14 +3976,31 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="flex flex-wrap items-center gap-2 bg-emerald-900/70 p-2 rounded-lg border border-emerald-700">
                   <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-emerald-200 font-semibold">Urutkan:</span>
+                    <select
+                      value={studentSortBy}
+                      onChange={(e) => setStudentSortBy(e.target.value)}
+                      title="Urutkan daftar siswa di seluruh tabel & dropdown"
+                      className="bg-emerald-950 text-emerald-100 border border-emerald-600 text-xs font-semibold rounded px-2 py-1.5"
+                    >
+                      <option value="default">Urutan Asli</option>
+                      <option value="name_asc">Nama (A → Z)</option>
+                      <option value="name_desc">Nama (Z → A)</option>
+                      <option value="class_name">Kelas lalu Nama (A → Z)</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
                     <span className="text-xs text-emerald-200 font-semibold">Siswa:</span>
                     <select
                       value={selectedStudentId}
                       onChange={(e) => setSelectedStudentId(e.target.value)}
-                      className="bg-white text-slate-800 text-xs font-semibold rounded px-2.5 py-1.5 max-w-[210px]"
+                      className="bg-white text-slate-800 text-xs font-semibold rounded px-2.5 py-1.5 max-w-[230px]"
                     >
-                      {students.map((s, i) => (
-                        <option key={s.id} value={s.id}>{i + 1}. {s.name}</option>
+                      {sortedStudents.map((s, i) => (
+                        <option key={s.id} value={s.id}>
+                          {i + 1}. {s.name}{s.className ? ` (${s.className})` : ''}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -3916,6 +4036,16 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                     className="bg-emerald-950/60 hover:bg-emerald-900 text-emerald-100 text-xs font-medium px-2.5 py-2 rounded-lg border border-emerald-700"
                   >
                     Muat Backup
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSelectedCleanupStudentIds([]);
+                      setIsCleanupModalOpen(true);
+                    }}
+                    title="Hapus siswa atau bersihkan data nilai/perilaku/narasi/SKL yang tidak diperlukan"
+                    className="bg-rose-700/90 hover:bg-rose-600 text-white text-xs font-semibold px-2.5 py-2 rounded-lg border border-rose-500"
+                  >
+                    🗑 Hapus Data
                   </button>
                 </div>
               </div>
@@ -4195,7 +4325,7 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200">
-                        {students.map((stu) => (
+                        {sortedStudents.map((stu) => (
                           <tr key={stu.id} className="hover:bg-slate-50">
                             <td className="py-2.5 px-4 font-medium text-slate-800">{stu.name}</td>
                             {currentAnalysis.questions.map((q) => (
@@ -4722,13 +4852,39 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                     Daftar Siswa & NISN Kelas {period.className}
                   </h2>
 
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 px-3.5 py-2 rounded-lg border border-slate-200 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-700">Urutkan Daftar Siswa (Sort By):</span>
+                      <select
+                        value={studentSortBy}
+                        onChange={(e) => setStudentSortBy(e.target.value)}
+                        className="border border-slate-300 rounded px-2.5 py-1 bg-white font-semibold text-slate-800"
+                      >
+                        <option value="default">Urutan Input / Bawaan</option>
+                        <option value="name_asc">Nama Berdasarkan Abjad (A → Z)</option>
+                        <option value="name_desc">Nama Berdasarkan Abjad (Z → A)</option>
+                        <option value="class_name">Kelas lalu Nama Abjad (A → Z)</option>
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCleanupStudentIds([]);
+                        setIsCleanupModalOpen(true);
+                      }}
+                      className="text-rose-700 hover:bg-rose-100 px-2.5 py-1 rounded font-bold border border-rose-200 bg-rose-50"
+                    >
+                      🗑 Hapus Massal / Bersihkan Data...
+                    </button>
+                  </div>
+
                   <form onSubmit={handleAddStudent} className="flex flex-col sm:flex-row gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
                     <input
                       type="text"
                       value={newStuNisn}
                       onChange={(e) => setNewStuNisn(e.target.value)}
                       placeholder="NISN"
-                      className="sm:w-40 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                      className="sm:w-36 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
                     />
                     <input
                       type="text"
@@ -4736,6 +4892,13 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                       onChange={(e) => setNewStuName(e.target.value)}
                       placeholder="Nama Lengkap Siswa"
                       className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={newStuClass}
+                      onChange={(e) => setNewStuClass(e.target.value)}
+                      placeholder={`Kelas (${period.className})`}
+                      className="sm:w-36 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
                     />
                     <select
                       value={newStuGender}
@@ -4750,23 +4913,37 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                     </button>
                   </form>
 
-                  <div className="overflow-x-auto border border-slate-200 rounded-lg max-h-60 overflow-y-auto">
+                  <div className="overflow-x-auto border border-slate-200 rounded-lg max-h-72 overflow-y-auto">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead className="bg-slate-100 text-xs uppercase text-slate-600 sticky top-0">
                         <tr>
                           <th className="py-2 px-4 w-12">No</th>
-                          <th className="py-2 px-4 w-40">NISN</th>
+                          <th className="py-2 px-4 w-36">NISN</th>
                           <th className="py-2 px-4">Nama Lengkap</th>
-                          <th className="py-2 px-4 w-20 text-center">L/P</th>
+                          <th className="py-2 px-4 w-36">Kelas</th>
+                          <th className="py-2 px-4 w-16 text-center">L/P</th>
                           <th className="py-2 px-4 w-24 text-center">Aksi</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200">
-                        {students.map((stu, idx) => (
+                        {sortedStudents.map((stu, idx) => (
                           <tr key={stu.id} className="hover:bg-slate-50">
                             <td className="py-2 px-4 text-slate-500">{idx + 1}</td>
                             <td className="py-2 px-4 font-mono text-xs">{stu.nisn}</td>
                             <td className="py-2 px-4 font-medium text-slate-800">{stu.name}</td>
+                            <td className="py-2 px-4">
+                              <input
+                                type="text"
+                                value={stu.className ?? period.className}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setStudents((prev) =>
+                                    prev.map((item) => (item.id === stu.id ? { ...item, className: val } : item))
+                                  );
+                                }}
+                                className="w-full border border-slate-200 rounded px-2 py-1 text-xs bg-white"
+                              />
+                            </td>
                             <td className="py-2 px-4 text-center text-xs">{stu.gender}</td>
                             <td className="py-2 px-4 text-center">
                               <button onClick={() => handleDeleteStudent(stu.id)} className="text-rose-600 hover:underline text-xs font-semibold">
@@ -4950,12 +5127,26 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                   </button>
                 </div>
 
+                <div className="flex items-center justify-between bg-slate-50 px-4 py-2.5 rounded-lg border border-slate-200 text-xs">
+                  <span className="font-semibold text-slate-600">Urutan Tampilan & Nomor File ZIP:</span>
+                  <select
+                    value={studentSortBy}
+                    onChange={(e) => setStudentSortBy(e.target.value)}
+                    className="border border-slate-300 rounded px-2.5 py-1 bg-white font-semibold text-slate-800"
+                  >
+                    <option value="default">Urutan Asli</option>
+                    <option value="name_asc">Nama Abjad (A → Z)</option>
+                    <option value="name_desc">Nama Abjad (Z → A)</option>
+                    <option value="class_name">Kelas lalu Nama Abjad (A → Z)</option>
+                  </select>
+                </div>
+
                 <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
-                  {students.map((stu, idx) => (
+                  {sortedStudents.map((stu, idx) => (
                     <div key={stu.id} className="p-4 flex items-center justify-between hover:bg-slate-50">
                       <div>
                         <div className="font-bold text-slate-800">{idx + 1}. {stu.name}</div>
-                        <div className="text-xs text-slate-500">NISN: {stu.nisn} • Jenis Kelamin: {stu.gender === 'P' ? 'Perempuan' : 'Laki-laki'} • Kelas {period.className}</div>
+                        <div className="text-xs text-slate-500">NISN: {stu.nisn} • Jenis Kelamin: {stu.gender === 'P' ? 'Perempuan' : 'Laki-laki'} • Kelas {stu.className || period.className}</div>
                       </div>
                       <button
                         disabled={isExporting}
@@ -5247,10 +5438,21 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                       >
                         ↑ Unggah Biodata (.xlsx)
                       </button>
+                      <select
+                        value={studentSortBy}
+                        onChange={(e) => setStudentSortBy(e.target.value)}
+                        title="Urutkan daftar siswa & nomor urut SKL"
+                        className="border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold bg-slate-50 text-slate-800"
+                      >
+                        <option value="default">Urutan Asli</option>
+                        <option value="name_asc">Urut Nama (A → Z)</option>
+                        <option value="name_desc">Urut Nama (Z → A)</option>
+                        <option value="class_name">Urut Kelas & Nama</option>
+                      </select>
                       <button
                         type="button"
                         disabled={isExporting}
-                        onClick={() => handleExportSklDocx(students)}
+                        onClick={() => handleExportSklDocx(sortedStudents)}
                         className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-extrabold shadow-sm"
                       >
                         📄 Unduh Semua SKL (.docx)
@@ -5258,7 +5460,7 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                       <button
                         type="button"
                         disabled={isExporting}
-                        onClick={() => handleExportTranskripDocx(students)}
+                        onClick={() => handleExportTranskripDocx(sortedStudents)}
                         className="bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-extrabold shadow-sm"
                       >
                         📄 Unduh Semua Transkrip (.docx)
@@ -5281,7 +5483,7 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200">
-                        {students.map((stu, idx) => {
+                        {sortedStudents.map((stu, idx) => {
                           const bio = sklBiodata[stu.id] || {};
                           const semMap = sklRecords[stu.id] || {};
                           const filledSlots = SEMESTER_SLOTS.filter(
@@ -5725,6 +5927,180 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                         Gunakan Ruangan Ini
                       </button>
                     </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            {isCleanupModalOpen && (
+              <div className="fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4 overflow-y-auto">
+                <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                    <div>
+                      <h3 className="font-bold text-base text-slate-900">Kelola & Hapus Data yang Tidak Diperlukan</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Perubahan di sini otomatis tersimpan lokal dan tersinkron ke Cloud Firebase.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsCleanupModalOpen(false)}
+                      className="text-slate-400 hover:text-slate-700 font-bold text-lg"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  {/* Bagian A: Hapus Siswa Terpilih Secara Massal */}
+                  <div className="border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-bold text-sm text-slate-800">A. Hapus Siswa Tertentu (Contoh Siswa / Siswa Pindah)</h4>
+                        <p className="text-xs text-slate-500">
+                          Menghapus siswa terpilih beserta seluruh nilai, observasi perilaku, narasi, dan data SKL-nya.
+                        </p>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCleanupStudentIds(sortedStudents.map((s) => s.id))}
+                          className="text-[11px] bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded font-semibold"
+                        >
+                          Pilih Semua
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCleanupStudentIds([])}
+                          className="text-[11px] bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded font-semibold"
+                        >
+                          Batal Pilih
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
+                      {sortedStudents.map((stu, idx) => {
+                        const checked = selectedCleanupStudentIds.includes(stu.id);
+                        return (
+                          <label
+                            key={stu.id}
+                            className={`flex items-center justify-between px-3 py-2 text-xs cursor-pointer hover:bg-slate-50 ${
+                              checked ? 'bg-rose-50/70' : ''
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedCleanupStudentIds((prev) => [...prev, stu.id]);
+                                  } else {
+                                    setSelectedCleanupStudentIds((prev) => prev.filter((id) => id !== stu.id));
+                                  }
+                                }}
+                                className="rounded text-rose-600"
+                              />
+                              <span className="font-semibold text-slate-800">{idx + 1}. {stu.name}</span>
+                              <span className="text-slate-400 font-mono">({stu.nisn})</span>
+                            </div>
+                            <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                              {stu.className || period.className}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={selectedCleanupStudentIds.length === 0}
+                        onClick={() => {
+                          if (selectedCleanupStudentIds.length >= students.length) {
+                            alert('Sisakan minimal 1 siswa dalam daftar.');
+                            return;
+                          }
+                          if (
+                            !window.confirm(
+                              `Hapus ${selectedCleanupStudentIds.length} siswa terpilih beserta seluruh data nilainya secara permanen?`
+                            )
+                          )
+                            return;
+                          if (removeStudentsCompletely(selectedCleanupStudentIds)) {
+                            setSelectedCleanupStudentIds([]);
+                            alert('Siswa terpilih berhasil dihapus.');
+                          }
+                        }}
+                        className="bg-rose-700 hover:bg-rose-800 disabled:opacity-40 text-white px-4 py-2 rounded-lg text-xs font-bold"
+                      >
+                        🗑 Hapus {selectedCleanupStudentIds.length} Siswa Terpilih
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Bagian B: Bersihkan Kategori Data Tertentu (Tanpa Menghapus Daftar Siswa) */}
+                  <div className="border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div>
+                      <h4 className="font-bold text-sm text-slate-800">B. Kosongkan Kategori Data Tertentu (Siswa Tetap Ada)</h4>
+                      <p className="text-xs text-slate-500">
+                        Cocok digunakan saat pergantian semester atau jika ingin mengulang input bagian tertentu saja.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => handleResetCategoryData('grades_asas')}
+                        className="text-left p-3 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 transition"
+                      >
+                        <div className="font-bold text-amber-950">Kosongkan Nilai & Analisis Soal</div>
+                        <div className="text-[11px] text-amber-800 mt-0.5">Hapus nilai indikator, catatan harian, ASAS & skor soal.</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleResetCategoryData('behavior')}
+                        className="text-left p-3 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 transition"
+                      >
+                        <div className="font-bold text-amber-950">Kosongkan Rapor Perilaku</div>
+                        <div className="text-[11px] text-amber-800 mt-0.5">Hapus log observasi guru/ortu & narasi perilaku.</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleResetCategoryData('narratives')}
+                        className="text-left p-3 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 transition"
+                      >
+                        <div className="font-bold text-amber-950">Kosongkan Narasi Akademik</div>
+                        <div className="text-[11px] text-amber-800 mt-0.5">Hapus teks capaian & rekomendasi di Tab 4.</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleResetCategoryData('skl')}
+                        className="text-left p-3 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 transition"
+                      >
+                        <div className="font-bold text-amber-950">Kosongkan Riwayat SKL & Transkrip</div>
+                        <div className="text-[11px] text-amber-800 mt-0.5">Hapus rekap rapor Kls 4–6 & biodata SKL di Tab 7.</div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Bagian C: Reset Total */}
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h4 className="font-bold text-xs text-rose-900 uppercase">Reset Total Aplikasi</h4>
+                      <p className="text-xs text-rose-800 mt-0.5">
+                        Menghapus seluruh data siswa, nilai, perilaku, narasi & SKL kembali ke awal kosong.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleResetCategoryData('all_reset')}
+                      className="bg-rose-800 hover:bg-rose-900 text-white px-4 py-2 rounded-lg text-xs font-bold shrink-0"
+                    >
+                      Reset Semua Data
+                    </button>
                   </div>
                 </div>
               </div>
