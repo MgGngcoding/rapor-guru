@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistem Olah Nilai, Analisis Rapor, SKL & Transkrip v8 (Cloud Sync + Sort & Cleanup)</title>
+  <title>Sistem Olah Nilai, Analisis Rapor, SKL & Transkrip v9 (Cloud Sync + Kop Terpisah SKL & Transkrip)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS (Baca Import Excel/CSV) -->
@@ -1204,6 +1204,17 @@
       principalNuptk: '4257760661300063',
       principalNip: '',
       kopImageBase64: '',
+      kopSklImageBase64: '',
+      kopTranskripImageBase64: '',
+      kopSklWidth: 620,
+      kopSklHeight: 115,
+      kopTranskripWidth: 620,
+      kopTranskripHeight: 115,
+      kopTitle: 'SD BINEKAS KOTA BANDUNG',
+      kopNpsnLine: 'NOMOR POKOK SEKOLAH NASIONAL (NPSN): 69980028',
+      kopAddressLine: 'Komp. Buah Batu Regency Kav. G7-7 Kec. Bandung Kidul Kota Bandung',
+      kopContactLine: 'Tlp. 081395221590 Email: sdbinekas@gmail.com',
+      kopWebLine: 'web: www.sekolahbinekas.com',
       plhAlias: 'Life Skills'
     };
 
@@ -1431,7 +1442,10 @@
         HeightRule
       } = window.docx;
 
-      const kopBytes = sklConfig.kopImageBase64 ? dataUrlToUint8Array(sklConfig.kopImageBase64) : null;
+      const sklKopDataUrl = sklConfig.kopSklImageBase64 || sklConfig.kopImageBase64 || '';
+      const kopBytes = sklKopDataUrl ? dataUrlToUint8Array(sklKopDataUrl) : null;
+      const kopW = Number(sklConfig.kopSklWidth) || 620;
+      const kopH = Number(sklConfig.kopSklHeight) || 115;
       const children = [];
 
       const thinBorder = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
@@ -1455,7 +1469,7 @@
               children: [
                 new ImageRun({
                   data: kopBytes,
-                  transformation: { width: 620, height: 115 }
+                  transformation: { width: kopW, height: kopH }
                 })
               ]
             })
@@ -1717,7 +1731,10 @@
         VerticalAlign
       } = window.docx;
 
-      const kopBytes = sklConfig.kopImageBase64 ? dataUrlToUint8Array(sklConfig.kopImageBase64) : null;
+      const trKopDataUrl = sklConfig.kopTranskripImageBase64 || sklConfig.kopImageBase64 || '';
+      const kopBytes = trKopDataUrl ? dataUrlToUint8Array(trKopDataUrl) : null;
+      const kopW = Number(sklConfig.kopTranskripWidth) || 620;
+      const kopH = Number(sklConfig.kopTranskripHeight) || 115;
       const children = [];
 
       const thinBorder = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
@@ -1740,7 +1757,7 @@
               children: [
                 new ImageRun({
                   data: kopBytes,
-                  transformation: { width: 620, height: 115 }
+                  transformation: { width: kopW, height: kopH }
                 })
               ]
             })
@@ -1984,6 +2001,7 @@
       const sklRaporFilesInputRef = useRef(null);
       const sklBiodataFileInputRef = useRef(null);
       const sklKopImageInputRef = useRef(null);
+      const transkripKopImageInputRef = useRef(null);
 
       useEffect(() => {
         localStorage.setItem('rapor_skl_config', JSON.stringify(sklConfig));
@@ -3672,12 +3690,16 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
       };
 
 
-      const handleUploadKopSuratImage = (e) => {
+      const handleUploadKopSuratImage = (e, target = 'skl') => {
         const file = e.target.files?.[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = (evt) => {
-          setSklConfig((prev) => ({ ...prev, kopImageBase64: evt.target.result }));
+          if (target === 'transkrip') {
+            setSklConfig((prev) => ({ ...prev, kopTranskripImageBase64: evt.target.result }));
+          } else {
+            setSklConfig((prev) => ({ ...prev, kopSklImageBase64: evt.target.result, kopImageBase64: evt.target.result }));
+          }
         };
         reader.readAsDataURL(file);
         e.target.value = '';
@@ -5255,39 +5277,135 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/jpg"
-                        ref={sklKopImageInputRef}
-                        onChange={handleUploadKopSuratImage}
-                        className="hidden"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => sklKopImageInputRef.current?.click()}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold shadow-sm"
-                      >
-                        {sklConfig.kopImageBase64 ? '↻ Ganti Gambar Kop Surat' : '↑ Unggah Gambar Kop Surat'}
-                      </button>
-                      {sklConfig.kopImageBase64 && (
-                        <button
-                          type="button"
-                          onClick={() => setSklConfig({ ...sklConfig, kopImageBase64: '' })}
-                          className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-2 rounded-lg text-xs font-semibold"
-                        >
-                          Hapus Kop
-                        </button>
-                      )}
-                    </div>
                   </div>
 
-                  {sklConfig.kopImageBase64 && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex flex-col items-center">
-                      <span className="text-[11px] font-semibold text-slate-500 mb-1.5">Pratinjau Kop Surat Terpasang:</span>
-                      <img src={sklConfig.kopImageBase64} alt="Kop Surat" className="max-h-24 object-contain border border-slate-200 bg-white" />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Panel Kop Surat SKL */}
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-emerald-900">Kop Surat SKL (PNG/JPG)</span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/jpg"
+                            ref={sklKopImageInputRef}
+                            onChange={(e) => handleUploadKopSuratImage(e, 'skl')}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => sklKopImageInputRef.current?.click()}
+                            className="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded text-xs font-bold"
+                          >
+                            {(sklConfig.kopSklImageBase64 || sklConfig.kopImageBase64) ? '↻ Ganti Kop SKL' : '↑ Unggah Kop SKL'}
+                          </button>
+                          {(sklConfig.kopSklImageBase64 || sklConfig.kopImageBase64) && (
+                            <button
+                              type="button"
+                              onClick={() => setSklConfig({ ...sklConfig, kopSklImageBase64: '', kopImageBase64: '' })}
+                              className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1.5 rounded text-xs font-semibold"
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {(sklConfig.kopSklImageBase64 || sklConfig.kopImageBase64) ? (
+                        <img
+                          src={sklConfig.kopSklImageBase64 || sklConfig.kopImageBase64}
+                          alt="Kop SKL"
+                          className="max-h-24 w-full object-contain border border-slate-200 bg-white rounded"
+                        />
+                      ) : (
+                        <div className="text-[11px] text-slate-400 italic bg-white border border-dashed border-slate-300 rounded p-3 text-center">
+                          Belum ada kop SKL terpasang (2 logo: Kota Bandung & SD Binekas).
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <label className="flex flex-col gap-0.5 text-slate-600 font-semibold">
+                          Lebar Word (px)
+                          <input
+                            type="number"
+                            value={sklConfig.kopSklWidth ?? 620}
+                            onChange={(e) => setSklConfig({ ...sklConfig, kopSklWidth: Number(e.target.value) || 620 })}
+                            className="border border-slate-300 rounded px-2 py-1 bg-white text-slate-800"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-slate-600 font-semibold">
+                          Tinggi Word (px)
+                          <input
+                            type="number"
+                            value={sklConfig.kopSklHeight ?? 115}
+                            onChange={(e) => setSklConfig({ ...sklConfig, kopSklHeight: Number(e.target.value) || 115 })}
+                            className="border border-slate-300 rounded px-2 py-1 bg-white text-slate-800"
+                          />
+                        </label>
+                      </div>
                     </div>
-                  )}
+
+                    {/* Panel Kop Surat Transkrip */}
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-indigo-900">Kop Surat Transkrip Nilai (PNG/JPG)</span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/jpg"
+                            ref={transkripKopImageInputRef}
+                            onChange={(e) => handleUploadKopSuratImage(e, 'transkrip')}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => transkripKopImageInputRef.current?.click()}
+                            className="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1.5 rounded text-xs font-bold"
+                          >
+                            {sklConfig.kopTranskripImageBase64 ? '↻ Ganti Kop Transkrip' : '↑ Unggah Kop Transkrip'}
+                          </button>
+                          {sklConfig.kopTranskripImageBase64 && (
+                            <button
+                              type="button"
+                              onClick={() => setSklConfig({ ...sklConfig, kopTranskripImageBase64: '' })}
+                              className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2 py-1.5 rounded text-xs font-semibold"
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {sklConfig.kopTranskripImageBase64 ? (
+                        <img
+                          src={sklConfig.kopTranskripImageBase64}
+                          alt="Kop Transkrip"
+                          className="max-h-24 w-full object-contain border border-slate-200 bg-white rounded"
+                        />
+                      ) : (
+                        <div className="text-[11px] text-slate-400 italic bg-white border border-dashed border-slate-300 rounded p-3 text-center">
+                          Belum ada kop khusus Transkrip (jika kosong, akan memakai Kop SKL).
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <label className="flex flex-col gap-0.5 text-slate-600 font-semibold">
+                          Lebar Word (px)
+                          <input
+                            type="number"
+                            value={sklConfig.kopTranskripWidth ?? 620}
+                            onChange={(e) => setSklConfig({ ...sklConfig, kopTranskripWidth: Number(e.target.value) || 620 })}
+                            className="border border-slate-300 rounded px-2 py-1 bg-white text-slate-800"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-slate-600 font-semibold">
+                          Tinggi Word (px)
+                          <input
+                            type="number"
+                            value={sklConfig.kopTranskripHeight ?? 115}
+                            onChange={(e) => setSklConfig({ ...sklConfig, kopTranskripHeight: Number(e.target.value) || 115 })}
+                            className="border border-slate-300 rounded px-2 py-1 bg-white text-slate-800"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
                     <div>
@@ -5704,11 +5822,16 @@ Skor soal otomatis terkonversi menjadi Nilai Indikator, Nilai ASAS, dan Catatan 
                         </div>
 
                         <div className="p-8 overflow-y-auto bg-white text-slate-900 space-y-4" style={{ fontFamily: isSkl ? '"Bookman Old Style", Georgia, serif' : 'Arial, sans-serif' }}>
-                          {sklConfig.kopImageBase64 && (
-                            <div className="flex justify-center mb-3">
-                              <img src={sklConfig.kopImageBase64} alt="Kop Surat" className="max-h-28 object-contain" />
-                            </div>
-                          )}
+                          {(() => {
+                            const activeKop = isSkl
+                              ? (sklConfig.kopSklImageBase64 || sklConfig.kopImageBase64)
+                              : (sklConfig.kopTranskripImageBase64 || sklConfig.kopImageBase64);
+                            return activeKop ? (
+                              <div className="flex justify-center mb-3">
+                                <img src={activeKop} alt="Kop Surat" className="max-h-32 w-full object-contain" />
+                              </div>
+                            ) : null;
+                          })()}
 
                           {isSkl ? (
                             <>
